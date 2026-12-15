@@ -1,0 +1,2 @@
+# main 브랜치로의 PR은 팀장 승인이 있어야 병합된다 (ruleset: Require review from Code Owners)
+* @goungbast251

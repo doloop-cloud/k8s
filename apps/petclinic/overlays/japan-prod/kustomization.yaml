@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: prod
+
+resources:
+  - ../../base
+
+# newTag 는 app 저장소의 bump-k8s 가 main 병합 때마다 커밋 SHA 7자리로 바꾼다
+images:
+  - name: web
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.ap-northeast-1.amazonaws.com/petclinic-web
+    newTag: latest
+  - name: was
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.ap-northeast-1.amazonaws.com/petclinic-was
+    newTag: latest

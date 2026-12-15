@@ -1,0 +1,70 @@
+name: k8s check
+
+# 배포는 Argo CD 가 main 을 동기화해서 한다(push 방식 CD 없음). 이 워크플로는 병합 전 검증만 한다
+#   1) kustomization.yaml 이 있는 디렉터리마다 kustomize build
+#   2) 빌드 결과와 나머지 YAML 을 kubeconform 으로 스키마 검사 (CRD 는 CRDs-catalog 스키마)
+on:
+  push:
+    branches: [dev, "feat/**"]
+  pull_request:
+    branches: [dev, main]
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+env:
+  KUBECONFORM_VERSION: "v0.8.0"
+  # 클러스터 버전에 맞춘다 (AKS · EKS 중 낮은 쪽)
+  K8S_VERSION: "1.34.0"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+          kustomize version
+
+      - name: Kustomize Build
+        run: |
+          mkdir -p /tmp/rendered
+          status=0
+          while IFS= read -r k; do
+            dir="$(dirname "$k")"
+            out="/tmp/rendered/$(echo "$dir" | tr '/' '_').yaml"
+            echo "::group::kustomize build $dir"
+            kustomize build --enable-helm "$dir" > "$out" || { echo "::error file=$k::kustomize build 실패"; status=1; }
+            echo "::endgroup::"
+          done < <(find argocd addon apps -name kustomization.yaml -not -path '*/charts/*' | sort)
+          exit $status
+
+      - name: Schema Check
+        run: |
+          # kustomize 가 관리하지 않는 YAML(argocd/ 의 Application 등)도 함께 검사한다
+          mapfile -t plain < <(
+            find argocd addon apps \( -name '*.yaml' -o -name '*.yml' \) -not -path '*/charts/*' \
+              | while read -r f; do
+                  d="$(dirname "$f")"
+                  # kustomization 이 있는 디렉터리(와 그 하위)의 파일은 빌드 결과로 검사한다
+                  skip=false
+                  while [ "$d" != "." ]; do
+                    [ -f "$d/kustomization.yaml" ] && { skip=true; break; }
+                    d="$(dirname "$d")"
+                  done
+                  [ "$skip" = false ] && echo "$f"
+                done
+          )
+          targets=(/tmp/rendered "${plain[@]}")
+          kubeconform -strict -summary -output pretty \
+            -kubernetes-version "$K8S_VERSION" \
+            -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            "${targets[@]}"
