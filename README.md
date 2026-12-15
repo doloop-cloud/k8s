@@ -42,6 +42,7 @@ feat/<작업> ──push──▶ dev ──PR──▶ main ──▶ Argo CD (
 | main 병합 | (워크플로 없음) Argo CD 가 자동 동기화 |
 
 - push 방식 CD 가 없으므로 CI 에 클러스터 자격 증명이 없다.
+- 예외: `dev-petclinic`(Application `petclinic-dev`)은 **dev** 브랜치를 따라간다. dev 에 들어온 변경은 main 승인 전에 dev 네임스페이스에서 먼저 확인한다.
 - app 저장소가 main 에 병합되면 `bump-k8s` 가 overlay 의 `images[].newTag` 를 바꿔 **dev** 에 커밋한다. 배포는 이 저장소의 dev → main PR 이 승인되어야 일어난다.
 
 ## 3. GitHub 설정

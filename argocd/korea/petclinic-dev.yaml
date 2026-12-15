@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: petclinic-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # dev-petclinic 은 k8s 레포의 dev 브랜치를 따라간다
+  # feat → dev 병합(또는 app 의 bump-k8s 태그 커밋)이 main 승인 전에 dev 네임스페이스에 먼저 배포된다
+  source:
+    repoURL: https://github.com/doloop-cloud/k8s.git
+    targetRevision: dev
+    path: apps/petclinic/overlays/korea-dev
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dev-petclinic
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
