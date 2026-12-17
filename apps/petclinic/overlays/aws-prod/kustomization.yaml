@@ -9,8 +9,8 @@ resources:
 # newTag 는 app 저장소의 bump-k8s 가 main 병합 때마다 커밋 SHA 7자리로 바꾼다
 images:
   - name: web
-    newName: 369992801287.dkr.ecr.ap-northeast-1.amazonaws.com/petclinic-web
+    newName: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-web
     newTag: latest
   - name: was
-    newName: 369992801287.dkr.ecr.ap-northeast-1.amazonaws.com/petclinic-was
+    newName: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-was
     newTag: latest
