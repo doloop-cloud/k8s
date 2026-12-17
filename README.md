@@ -9,7 +9,6 @@ k8s/
 ├── .github/
 │   ├── CODEOWNERS
 │   └── workflows/
-│       ├── branch-guard.yml          main PR 은 dev 에서만
 │       └── k8s.check.yml             helm lint · template + kubeconform
 ├── argocd/                           Application 정의 (root Application 이 동기화)
 │   ├── azure/                        AKS 의 root 가 보는 경로 (petclinic-prod · petclinic-dev)
@@ -60,7 +59,7 @@ Ruleset (infra 와 같은 구조):
 
 | 브랜치 | 규칙 |
 |---|---|
-| `main` | PR 필수 · 승인 없음(팀원 누구나 병합) · 필수 체크(`dev-only`, `validate`) · force push · 삭제 금지 |
+| `main` | PR 필수 · 승인 없음(팀원 누구나 병합) · 필수 체크(`validate`) · force push · 삭제 금지 |
 | `dev` | force push · 삭제 금지 (바로 push 가능) |
 
 - app 저장소의 bump-k8s 가 쓰는 GitHub App 을 이 저장소에 설치한다(Contents: Read and write). bump-k8s 는 dev 에 바로 커밋한다. dev 에 PR 필수 규칙을 다시 켜면 이 App 을 dev ruleset 의 bypass 에 추가해야 한다.
@@ -78,7 +77,7 @@ git push origin HEAD:dev
 
 1. dev 에 push 하면 `petclinic-dev` 가 dev 네임스페이스에 바로 반영된다
 2. GitHub 에서 **base: `main` ← compare: `dev`** 로 PR 을 연다 (`gh pr create --base main --head dev`). 이미 열려 있으면 커밋이 자동으로 붙는다
-3. `dev-only` · `validate` 가 성공하면 **Merge** 한다 → Argo CD 가 운영에 반영한다
+3. `validate` 가 성공하면 **Merge** 한다 → Argo CD 가 운영에 반영한다
 
 - `git push origin HEAD:dev` 는 지금 브랜치를 원격 dev 로 올린다. 로컬 브랜치 이름과 달라 콜론이 필요하다. 콜론이 싫으면 로컬 `dev` 에서 작업하고 `git push origin dev`
 - push 가 `rejected (non-fast-forward)` 로 거절되면 `git fetch origin && git rebase origin/dev` 후 다시 push 한다. dev · main 은 force push 가 막혀 있다
