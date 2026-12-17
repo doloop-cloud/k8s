@@ -14,7 +14,7 @@ spec:
   source:
     repoURL: https://github.com/doloop-cloud/k8s.git
     targetRevision: dev
-    path: apps/petclinic/overlays/korea-dev
+    path: apps/petclinic/overlays/azure-dev
 
   destination:
     server: https://kubernetes.default.svc

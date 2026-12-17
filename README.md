@@ -1,6 +1,6 @@
 # k8s
 
-Argo CD 가 동기화하는 매니페스트 저장소. 한국(AKS, site: korea)과 도쿄(EKS, site: japan) 의 Argo CD 가 각자 자기 경로를 본다.
+Argo CD 가 동기화하는 매니페스트 저장소. Azure(AKS, site: azure)와 AWS(EKS, site: aws) 의 Argo CD 가 각자 자기 경로를 본다. 두 클러스터 모두 한국(Azure 한국 중부, AWS 서울)에 있어 사이트는 클라우드 이름으로 구분한다.
 
 ## 1. 구조
 
@@ -12,16 +12,16 @@ k8s/
 │       ├── branch-guard.yml          main PR 은 dev 에서만
 │       └── k8s.check.yml             kustomize build + kubeconform
 ├── argocd/                           Application 정의 (root Application 이 동기화)
-│   ├── korea/                        AKS 의 root 가 보는 경로
-│   └── japan/                        EKS 의 root 가 보는 경로
+│   ├── azure/                        AKS 의 root 가 보는 경로
+│   └── aws/                          EKS 의 root 가 보는 경로
 ├── addon/                            클러스터 add-on (External Secrets, Prometheus · Grafana 등)
 └── apps/
     └── petclinic/
         ├── base/                     web · was 공통 매니페스트
         └── overlays/
-            ├── korea-prod/           ns prod-petclinic · ACR 이미지
-            ├── korea-dev/            ns dev-petclinic  · ACR 이미지
-            └── japan-prod/           ns prod           · ECR 이미지
+            ├── azure-prod/           ns prod-petclinic · ACR 이미지
+            ├── azure-dev/            ns dev-petclinic  · ACR 이미지
+            └── aws-prod/             ns prod           · ECR 이미지
 ```
 
 root Application 은 infra `bootstrap-argocd/{azure,aws}` 가 Terraform 으로 한 번만 설치한다. 그 뒤 Application · add-on 추가는 모두 이 저장소의 Git 변경으로 한다.
@@ -29,7 +29,7 @@ root Application 은 infra `bootstrap-argocd/{azure,aws}` 가 Terraform 으로 �
 ## 2. 파이프라인
 
 ```text
-feat/<작업> ──push──▶ dev ──PR──▶ main ──▶ Argo CD (korea · japan) 가 main 동기화
+feat/<작업> ──push──▶ dev ──PR──▶ main ──▶ Argo CD (azure · aws) 가 main 동기화
    k8s check          k8s check   k8s check
                       ▲           + 팀장 승인
                       │
