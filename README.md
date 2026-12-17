@@ -38,9 +38,10 @@ helm template petclinic apps/petclinic -f apps/petclinic/values-azure-prod.yaml
 ## 2. 파이프라인
 
 ```text
-feat/<작업> ──push──▶ dev ──PR──▶ main ──▶ Argo CD (azure · aws) 가 main 동기화
-   k8s check          k8s check   k8s check
-                      ▲           + 팀장 승인
+feat/<작업> ──PR──▶ dev ──PR──▶ main ──▶ Argo CD (azure · aws) 가 main 동기화
+   k8s check        k8s check   k8s check
+                    (누구나 병합) + 팀장 승인
+                    ▲
                       │
       app 저장소 bump-k8s 가 이미지 태그 커밋
 ```
@@ -56,5 +57,27 @@ feat/<작업> ──push──▶ dev ──PR──▶ main ──▶ Argo CD (
 
 ## 3. GitHub 설정
 
-- Ruleset 은 infra 와 같다. main 의 필수 체크는 `branch guard / dev-only`, `k8s check / validate` 이다.
-- app 저장소의 bump-k8s 가 쓰는 GitHub App 을 이 저장소에 설치한다(Contents: Read and write). dev 브랜치 ruleset 이 push 를 막으면 이 App 을 bypass 에 추가한다.
+Ruleset (infra 와 같은 구조):
+
+| 브랜치 | 규칙 |
+|---|---|
+| `main` | PR 필수 · 승인 1 · Code Owner 리뷰 필수 · 필수 체크(`dev-only`, `validate`) · force push · 삭제 금지 |
+| `dev` | PR 필수 · 승인 없음(팀원 누구나 병합) · 필수 체크(`validate`) · force push · 삭제 금지 |
+
+- app 저장소의 bump-k8s 가 쓰는 GitHub App 을 이 저장소에 설치한다(Contents: Read and write). bump-k8s 는 dev 에 PR 없이 바로 커밋하므로, **App 을 만들면 dev ruleset 의 bypass 에 반드시 추가한다**. 추가하지 않으면 태그 커밋이 거절된다.
+
+## 4. 작업 흐름 (팀원용)
+
+```bash
+git fetch origin
+git switch -c feat/<작업> origin/dev
+# 작업 · 커밋
+git push -u origin feat/<작업>
+```
+
+1. GitHub 에서 **base: `dev` ← compare: `feat/<작업>`** 로 PR 을 연다 (`gh pr create --base dev`)
+2. `validate` 가 성공하면 본인이 **Merge** 한다. dev 에 병합되면 `petclinic-dev` 가 dev 네임스페이스에 바로 반영된다
+3. `dev → main` PR 을 연다(이미 열려 있으면 커밋이 자동으로 붙는다). 팀장 승인 후 병합되면 Argo CD 가 운영에 반영한다
+
+- dev 에 바로 push(`git push origin dev`, `git push origin HEAD:dev`)하면 ruleset 에 막힌다
+- dev 가 바뀌어 충돌하면 `git fetch origin && git rebase origin/dev` 후 `git push --force-with-lease` (자기 feat 브랜치만)
