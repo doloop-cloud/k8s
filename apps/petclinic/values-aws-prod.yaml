@@ -13,11 +13,27 @@ was:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-was
     tag: latest
 
-# EKS Auto Mode 의 ALB 를 Gateway API 로 만든다 (gallery-eks app-gateway.yaml 과 같은 구성)
+# EKS Auto Mode 의 ALB 를 Ingress 로 만든다 (Gateway API 대신). 템플릿: templates/ingress.yaml
 gateway:
+  enabled: false
+
+ingress:
   enabled: true
+  # IngressClassParams · IngressClass 를 이 차트가 만든다 (클러스터 범위라 클러스터마다 한 릴리스만)
   createClass: true
   className: alb
-  controllerName: eks.amazonaws.com/gateway-alb
-  awsLoadBalancer:
+  # Auto Mode ALB 컨트롤러 (EKS 내장 컨트롤러)
+  controller: eks.amazonaws.com/alb
+  # Auto Mode ALB 설정 → IngressClassParams.spec
+  awsParams:
+    # 인터넷에서 접속 가능한 ALB 를 만든다. 내부용이면 internal 로 바꾼다
     scheme: internet-facing
+  annotations:
+    # ClusterIP Service 라 파드 IP 로 직접 연결
+    alb.ingress.kubernetes.io/target-type: ip
+  # 라우팅: /api → was, / → web (지금 HTTPRoute 와 같은 규칙). 긴 경로를 먼저 적는다
+  routes:
+    - path: /api
+      service: was
+    - path: /
+      service: web

@@ -15,12 +15,12 @@ k8s/
 │   └── aws/                          EKS 의 root 가 보는 경로 (petclinic-prod)
 ├── addon/                            클러스터 add-on (External Secrets, Prometheus · Grafana 등)
 └── apps/
-    └── petclinic/                    Helm 차트 (web · was: Deployment · Service · ConfigMap · PDB, Gateway API)
+    └── petclinic/                    Helm 차트 (web · was: Deployment · Service · ConfigMap · PDB, Ingress · Gateway API)
         ├── Chart.yaml
         ├── values.yaml               공통 기본값
         ├── values-azure-prod.yaml    ns prod-petclinic · ACR 이미지
         ├── values-azure-dev.yaml     ns dev-petclinic  · ACR 이미지
-        ├── values-aws-prod.yaml      ns prod           · ECR 이미지 · ALB Gateway · 평상시 replicas 0 (Pilot Light)
+        ├── values-aws-prod.yaml      ns prod           · ECR 이미지 · ALB Ingress · 평상시 replicas 0 (Pilot Light)
         └── templates/
 ```
 
