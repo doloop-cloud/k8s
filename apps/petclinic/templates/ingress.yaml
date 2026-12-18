@@ -1,0 +1,60 @@
+{{- /* 외부 노출: Ingress 하나에 경로별 규칙. gateway 와 둘 중 하나만 켠다. 값은 사이트 파일(values-aws-prod.yaml)에만 있다 */ -}}
+{{- with .Values.ingress }}
+{{- if .enabled }}
+{{- if $.Values.gateway.enabled }}
+{{- fail "ingress 와 gateway 를 함께 켤 수 없습니다. 하나만 enabled: true 로 둡니다" }}
+{{- end }}
+{{- if .createClass }}
+{{- if .awsParams }}
+---
+# EKS Auto Mode 전용: ALB 설정 (scheme 등). 클러스터 범위라 클러스터마다 한 릴리스만 만든다 (createClass)
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata:
+  name: {{ .className }}
+spec:
+  {{- toYaml .awsParams | nindent 2 }}
+{{- end }}
+---
+# 클러스터 범위 리소스. 같은 클러스터에서 한 릴리스만 만든다 (createClass)
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: {{ .className }}
+spec:
+  controller: {{ required "ingress.controller 가 필요합니다" .controller }}
+  {{- if .awsParams }}
+  parameters:
+    apiGroup: eks.amazonaws.com
+    kind: IngressClassParams
+    name: {{ .className }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: petclinic
+  labels:
+    {{- include "petclinic.labels" $ | nindent 4 }}
+  {{- with .annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ required "ingress.className 이 필요합니다" .className }}
+  rules:
+    - http:
+        paths:
+          {{- /* 긴 경로(/api)를 먼저 둔다. ALB 는 위에서부터 맞는 규칙을 쓴다 */}}
+          {{- range .routes }}
+          - path: {{ .path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .service }}
+                port:
+                  number: 80
+          {{- end }}
+{{- end }}
+{{- end }}
