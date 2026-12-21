@@ -11,7 +11,7 @@ was:
   replicas: 0
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-was
-    tag: latest
+    tag: 551358b
 
 # EKS Auto Mode 의 ALB 를 Ingress 로 만든다 (Gateway API 대신). 템플릿: templates/ingress.yaml
 gateway:
