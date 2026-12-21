@@ -4,12 +4,10 @@ web:
   image:
     repository: doloopdracr.azurecr.io/petclinic-web
     tag: latest
-
 was:
   image:
     repository: doloopdracr.azurecr.io/petclinic-was
-    tag: latest
-
+    tag: 87e7807
 # AKS 외부 노출 방식(Application Gateway for Containers · App Routing)을 정한 뒤 켠다
 gateway:
   enabled: false
