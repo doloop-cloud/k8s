@@ -12,12 +12,14 @@ metadata:
 spec:
   replicas: {{ $app.replicas }}
 
+  #새 버전을 배포할 때 기존 Pod를 어떤 방식으로 교체할지 정하는 설정
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 25%
-      maxSurge: 25%
+      maxUnavailable: 25% #교체 중 부족해도 되는 비율
+      maxSurge: 25%  # 교체 중 더 띄워도 되는 비율
 
+  # 어떤 Pod가 내 것인지 찾을 수 있도록 이름표 다는 것
   selector:
     matchLabels:
       {{- include "petclinic.selector" $name | nindent 6 }}
@@ -28,13 +30,18 @@ spec:
         {{- include "petclinic.selector" $name | nindent 8 }}
       annotations:
         # ConfigMap 이 바뀌면 파드를 다시 띄운다
+        # 설정을 바꾸면 앱이 자동으로 재시작 되게 하는 기능
+        # sha256sum으로 내용을 넣으면 64글자 고유한 값으로 바꿔주는데 이 값을 통해 변경 된지 확인
         checksum/config: {{ toYaml $app.config | sha256sum }}
     spec:
+
+      # Pod 안 실행 권한 설정
       {{- with $.Values.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 
+      # 앱을 켜기 전에 기다리게 하는 기능을 위해 넣은 것
       {{- with $app.waitFor }}
       initContainers:
         - name: wait
@@ -68,6 +75,7 @@ spec:
             {{- toYaml $app.resources | nindent 12 }}
 
           {{- with $app.probes.liveness }}
+          # 살아있나 확인 용
           livenessProbe:
             httpGet:
               path: {{ . }}
@@ -80,6 +88,7 @@ spec:
           {{- end }}
 
           {{- with $app.probes.readiness }}
+          # 응답 처리 할 수 있나 확인용
           readinessProbe:
             httpGet:
               path: {{ . }}

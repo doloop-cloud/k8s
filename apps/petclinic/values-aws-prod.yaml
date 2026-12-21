@@ -2,10 +2,10 @@
 # image.tag 는 app 저장소 bump-k8s 가 yq 로 바꾼다 (.web.image.tag · .was.image.tag). 키 이름을 바꾸면 app 워크플로도 고친다
 # Pilot Light: 평상시에는 띄우지 않고, DR 전환 때 replicas 를 늘린다
 web:
-  replicas: 0
+  replicas: 1
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-web
-    tag: latest
+    tag: e9bfa58
 
 was:
   replicas: 0
