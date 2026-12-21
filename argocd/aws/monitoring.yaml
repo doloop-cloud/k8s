@@ -3,7 +3,6 @@ kind: Application
 #apiVersion: 이 설정을 이해하는 프로그램이 Argo CD라는 표시
 #Kind: Application 은 Argo CD 에게 주는 이걸 설치해줘 지시서
 
-
 metadata:
   name: monitoring #지시서 이름
   namespace: argocd #지시서 자체는 Argo CD가 사는 argocd 공간에 둔다.
@@ -23,9 +22,21 @@ spec: #여기서 부터 실제 내용
       helm:
         releaseName: monitoring #설치되는 것들의 이름 앞에 붙는다.
         # 공통 값 위에 AWS 값이 얹힌다
-        valueFiles:
-          - $values/addon/monitoring/values.yaml
-          - $values/addon/monitoring/values-aws.yaml
+        valuesObject:
+        #valueFiles:
+          #- $values/addon/monitoring/values.yaml
+          #- $values/addon/monitoring/values-aws.yaml
+          kubeEtcd:
+            enabled: false
+          kubeScheduler:
+            enabled: false
+          kubeControllerManager:
+            enabled: false
+        # Auto Mode 는 kube-proxy · CoreDNS 를 Pod 로 띄우지 않는다
+          kubeProxy:
+            enabled: false
+          coreDns:
+            enabled: false
 
     # 위 valueFiles 의 $values 가 가리키는 이 저장소
     - repoURL: https://github.com/doloop-cloud/k8s.git #우리 저장소
