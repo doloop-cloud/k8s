@@ -3,7 +3,7 @@
 web:
   image:
     repository: doloopdracr.azurecr.io/petclinic-web
-    tag: 87e7807
+    tag: 551358b
 was:
   image:
     repository: doloopdracr.azurecr.io/petclinic-was
