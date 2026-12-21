@@ -3,7 +3,7 @@
 web:
   image:
     repository: doloopdracr.azurecr.io/petclinic-web
-    tag: latest
+    tag: f6a40a5
 
 was:
   image:
