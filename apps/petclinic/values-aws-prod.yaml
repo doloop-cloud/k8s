@@ -6,17 +6,14 @@ web:
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-web
     tag: e9bfa58
-
 was:
   replicas: 0
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-was
-    tag: latest
-
+    tag: 87e7807
 # EKS Auto Mode 의 ALB 를 Ingress 로 만든다 (Gateway API 대신). 템플릿: templates/ingress.yaml
 gateway:
   enabled: false
-
 ingress:
   enabled: true
   # IngressClassParams · IngressClass 를 이 차트가 만든다 (클러스터 범위라 클러스터마다 한 릴리스만)
