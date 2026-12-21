@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+#apiVersion: 이 설정을 이해하는 프로그램이 Argo CD라는 표시
+#Kind: Application 은 Argo CD 에게 주는 이걸 설치해줘 지시서
+
+
+metadata:
+  name: monitoring #지시서 이름
+  namespace: argocd #지시서 자체는 Argo CD가 사는 argocd 공간에 둔다.
+
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io #이걸 지우면 Grafana, Prometheus, 디스크까지 지운다.
+    #없으면 지시서만 사라지고 설치된 것들은 클러스터에 남는다.
+
+spec: #여기서 부터 실제 내용
+  project: default #그룹 기본값
+  
+  sources: #가져올 곳 여러개(복수형)
+    # Prometheus · Grafana · Alertmanager 를 한 번에 설치하는 차트
+    - repoURL: https://prometheus-community.github.io/helm-charts #공식 저장소
+      chart: kube-prometheus-stack #Prometheus, Grafana, Alertmanager 한묶음
+      targetRevision: 96.9.1 #차트 버전
+      helm:
+        releaseName: monitoring #설치되는 것들의 이름 앞에 붙는다.
+        # 공통 값 위에 AWS 값이 얹힌다
+        valueFiles:
+          - $values/addon/monitoring/values.yaml
+          - $values/addon/monitoring/values-aws.yaml
+
+    # 위 valueFiles 의 $values 가 가리키는 이 저장소
+    - repoURL: https://github.com/doloop-cloud/k8s.git #우리 저장소
+      targetRevision: main #main 브랜치의 파일을 사용한다.
+      ref: values #values 브랜치의 파일을 사용한다.
+  destination:
+    server: https://kubernetes.default.svc #Argo CD가 설치된 클러스터를 뜻한다. EKS
+    namespace: monitoring #Prometheus와 Grafana는 monitoring 공간에 설치됩니다.
+
+  syncPolicy:
+    automated:
+      # main이 바뀌면 사람이 버튼을 누르지 않아도 자동으로 반영합니다.
+      prune: true
+      # 클러스터에서 직접 변경한 내용은 Git 상태로 되돌린다
+      selfHeal: true
+    syncOptions:
+      # 차트는 namespace 를 만들지 않으므로 Argo CD 가 만든다
+      - CreateNamespace=true
+      # Prometheus CRD 가 커서 일반 apply 로는 "Too long" 오류가 난다
+      - ServerSideApply=true
