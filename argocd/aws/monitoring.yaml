@@ -21,22 +21,12 @@ spec: #여기서 부터 실제 내용
       targetRevision: 96.9.1 #차트 버전
       helm:
         releaseName: monitoring #설치되는 것들의 이름 앞에 붙는다.
-        # 공통 값 위에 AWS 값이 얹힌다
-        valuesObject:
-        #valueFiles:
-          #- $values/addon/monitoring/values.yaml
-          #- $values/addon/monitoring/values-aws.yaml
-          kubeEtcd:
-            enabled: false
-          kubeScheduler:
-            enabled: false
-          kubeControllerManager:
-            enabled: false
-        # Auto Mode 는 kube-proxy · CoreDNS 를 Pod 로 띄우지 않는다
-          kubeProxy:
-            enabled: false
-          coreDns:
-            enabled: false
+        # 공통 값 위에 AWS 값이 양힌다
+        
+        valueFiles:
+          - $values/addon/monitoring/values.yaml
+          - $values/addon/monitoring/values-aws.yaml
+          
 
     # 위 valueFiles 의 $values 가 가리키는 이 저장소
     - repoURL: https://github.com/doloop-cloud/k8s.git #우리 저장소

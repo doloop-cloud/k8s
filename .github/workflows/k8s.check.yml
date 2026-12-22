@@ -60,6 +60,7 @@ jobs:
           # 차트 안 파일(values · templates)은 그대로는 매니페스트가 아니라 렌더링 결과로 검사한다
           mapfile -t plain < <(
             find argocd addon apps \( -name '*.yaml' -o -name '*.yml' \) \
+              ! -name 'values*.yaml' \
               | while read -r f; do
                   d="$(dirname "$f")"
                   skip=false

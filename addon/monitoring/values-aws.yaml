@@ -1,0 +1,17 @@
+# EKS Auto Mode 는 kube-proxy · CoreDNS 를 Pod 로 띄우지 않는다
+kubeProxy:
+  enabled: false
+coreDns:
+  enabled: false
+
+# RDS 메트릭을 읽을 CloudWatch 데이터 소스 (인증은 Pod Identity)
+grafana: #그라파나 설정 
+  additionalDataSources: # 데이터를 가져올곳 추가
+    - name: CloudWatch # 데이터 소스 이름
+      uid: cloudwatch # 데이터 소스 고유 ID
+      type: cloudwatch #  종류
+      access: proxy # Grafana가 가져온다
+      editable: false # 사용자가 바꾸지 못하게 한다
+      jsonData: # Grafana가 읽는 설정
+        authType: default # CloudWatch 인증은 Pod Identity 를 사용한다
+        defaultRegion: ap-northeast-2 # CloudWatch 기본 지역
