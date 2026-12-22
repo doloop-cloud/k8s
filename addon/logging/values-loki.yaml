@@ -1,0 +1,68 @@
+# Loki: Pod 로그를 저장하는 곳. 규모가 작아 Pod 1개로 모두 처리한다
+deploymentMode: Monolithic 
+
+# 로키 기본설정
+loki:
+  auth_enabled: false # 우리 팀만 쓰므로 사용자(테넌트) 구분을 끈다
+  commonConfig: # 공통 설정 묶음
+    replication_factor: 1 # 복사본 1개 (Pod 가 1개라서)
+  storage:
+    type: filesystem # 디스크에 저장
+  schemaConfig: # 스키마 설정
+    configs:
+      - from: "2026-01-01" # 스키마 적용 시작일
+        store: tsdb # 시계열 데이터베이스
+        object_store: filesystem 
+        schema: v13 # 저장 형식 버전
+        index:
+          prefix: loki_index_ #목차 파일 이름의 앞부분
+          period: 24h #목차를 하루에 하나씩 만든다.
+  limits_config: # 제한 설정
+    retention_period: 168h # 7일 지난 로그는 삭제
+  compactor: # 오래된 로그를 정리하는 컴팩터
+    retention_enabled: true # 기간이 지난 로그를 실제로 삭제
+    delete_request_store: filesystem # 삭제할 목록도 디스크에 기록
+
+singleBinary: 
+  replicas: 1
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: monitoring-gp3 # 아래 extraObjects 에서 만든다
+
+# EKS Auto Mode 는 StorageClass 를 만들어 주지 않아서 직접 만든다
+extraObjects:
+  - apiVersion: storage.k8s.io/v1
+    kind: StorageClass
+    metadata:
+      name: monitoring-gp3
+    provisioner: ebs.csi.eks.amazonaws.com
+    volumeBindingMode: WaitForFirstConsumer
+    parameters:
+      type: gp3
+      encrypted: "true"
+
+# 여러 Pod 로 나눠 띄우는 방식은 쓰지 않는다
+read: 
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+# 작은 규모에 필요 없는 부가 기능은 끈다
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+sidecar:
+  rules:
+    enabled: false
+
+    

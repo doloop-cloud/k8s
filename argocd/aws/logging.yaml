@@ -1,0 +1,53 @@
+# ============================================================
+# [이 파일이 하는 일] Argo CD 에게 주는 "설치 지시서"
+# Loki 와 Alloy 를 addon/logging 의 설정으로 EKS 에 설치한다
+# ============================================================
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: logging # 지시서 이름
+  namespace: argocd # 지시서는 Argo CD 가 있는 곳에 둔다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io # 지시서를 지우면 설치한 것도 함께 지운다
+
+spec:
+  project: default
+
+  # ----- 1. 무엇을 설치할까 -----
+  sources:
+    # Loki: 로그 저장
+    - repoURL: https://grafana-community.github.io/helm-charts # 차트를 받는 곳
+      chart: loki # 차트 이름
+      targetRevision: 22.6.0 # 차트 버전
+      helm:
+        releaseName: loki # 설치 이름. Alloy 와 Grafana 가 이 이름으로 접속한다
+        valueFiles:
+          - $values/addon/logging/values-loki.yaml # 설정 파일
+
+    # Alloy: 로그 수집
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: alloy
+      targetRevision: 1.17.0
+      helm:
+        releaseName: alloy
+        valueFiles:
+          - $values/addon/logging/values-alloy.yaml
+
+    # 설정 파일이 있는 우리 저장소. 위에서 $values 로 부른다
+    - repoURL: https://github.com/doloop-cloud/k8s.git
+      targetRevision: main
+      ref: values
+
+  # ----- 2. 어디에 설치할까 -----
+  destination:
+    server: https://kubernetes.default.svc # Argo CD 가 있는 클러스터 (EKS)
+    namespace: monitoring # Grafana 와 같은 공간
+
+  # ----- 3. 어떻게 반영할까 -----
+  syncPolicy:
+    automated: # Git 이 바뀌면 자동으로 반영한다
+      prune: true # Git 에서 지운 것은 EKS 에서도 지운다
+      selfHeal: true # EKS 에서 직접 바꾼 것은 Git 내용으로 되돌린다
+    syncOptions:
+      - CreateNamespace=true # monitoring 공간이 없으면 만든다
+      - ServerSideApply=true # 큰 설정도 오류 없이 적용한다
