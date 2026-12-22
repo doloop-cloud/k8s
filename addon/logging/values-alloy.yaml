@@ -1,0 +1,55 @@
+# ============================================================
+# [이 파일이 하는 일] 로그를 "모으는" Alloy 설정
+# 모든 Pod 의 로그를 읽어서 Loki 로 보낸다
+# 흐름: Alloy(모으기, 이 파일) → Loki(저장) → Grafana(보기)
+# ============================================================
+
+# ----- 1. 띄우는 방식: K8s API 로 로그를 읽어서 Pod 1개면 된다 -----
+controller:
+  type: deployment
+  replicas: 1
+
+# ----- 2. Alloy 가 할 일 (아래 content 안은 Alloy 문법이라 주석이 // 이다) -----
+alloy:
+  configMap:
+    content: |
+      // [찾기] 클러스터에 있는 모든 Pod 를 찾는다
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      // [이름표] 로그에 이름표를 붙인다. Grafana 에서 이걸로 골라 본다
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        // 네임스페이스 이름 (예: prod)
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+
+        // Pod 이름 (예: web-7846f77b97-xkps2)
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+
+        // 컨테이너 이름 (예: grafana)
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+      }
+
+      // [읽기] 찾은 Pod 의 로그를 읽어 아래 [보내기]로 넘긴다
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.default.receiver]
+      }
+
+      // [보내기] Loki 로 보낸다
+      loki.write "default" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
