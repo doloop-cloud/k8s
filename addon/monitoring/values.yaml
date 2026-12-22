@@ -1,0 +1,9 @@
+# AKS · EKS 공통 설정
+# 클라우드가 관리해서 볼 수 없는 구성 요소. 켜 두면 가짜 "꺼짐" 알림이 뜬다
+# 감시하지 마라
+kubeEtcd: #모든 정보를 저장하는 핵심 구성 요소
+  enabled: false
+kubeScheduler: # Pod 를 어떤 노드에 배치할지 결정하는 구성 요소
+  enabled: false
+kubeControllerManager: # Pod 를 생성하고 삭제하는 구성 요소
+  enabled: false
