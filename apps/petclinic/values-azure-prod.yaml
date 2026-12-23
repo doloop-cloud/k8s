@@ -10,6 +10,10 @@ was:
     repository: doloopdracr.azurecr.io/petclinic-was
     tag: latest
 
-# AKS 외부 노출 방식(Application Gateway for Containers · App Routing)을 정한 뒤 켠다
+# AKS App Routing Gateway API 로 외부에 노출한다. 템플릿: templates/gateway.yaml
+# 라우팅(/api → was, / → web)은 values.yaml 의 gateway.routes 기본값을 쓴다
 gateway:
-  enabled: false
+  enabled: true
+  # GatewayClass 는 AKS 가 만든다 (infra core/azure/modules/platform/main-aks.tf 의 ingressProfile)
+  createClass: false
+  className: approuting-istio
