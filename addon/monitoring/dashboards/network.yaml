@@ -1,0 +1,52 @@
+# ============================================================
+# [이 파일이 하는 일] Grafana 의 "AWS 네트워크" 대시보드
+# 우리 ALB(사용자가 들어오는 문)와 NAT(Pod 가 밖으로 나가는 문)를 보여준다
+#
+# 그래프 1: 우리 ALB 요청 수
+# 그래프 2: 우리 NAT 로 들어온 양
+#
+# 같은 AWS 계정에 다른 프로젝트가 있어서 우리 것의 이름을 직접 지정했다
+# ALB 나 NAT 를 새로 만들면 이름이 바뀌므로 이 파일도 고쳐야 한다
+# ============================================================
+apiVersion: v1
+kind: ConfigMap # 설정 글을 EKS 에 보관하는 상자
+metadata:
+  name: grafana-dashboard-network
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1" # 이 이름표를 보고 Grafana 가 자동으로 불러온다
+data:
+  # 아래는 대시보드 설계도(JSON). JSON 안에는 주석을 쓸 수 없다
+  network.json: |
+    {
+      "uid": "aws-network", "title": "AWS 네트워크 (ALB, NAT)", "timezone": "browser",
+      "schemaVersion": 39, "refresh": "5m", "time": { "from": "now-6h", "to": "now" },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "ALB 요청 수 (5분 합계)",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+              "queryMode": "Metrics", "metricQueryType": 0, "metricEditorMode": 0, "region": "ap-northeast-2",
+              "namespace": "AWS/ApplicationELB", "metricName": "RequestCount", "statistic": "Sum",
+              "dimensions": { "LoadBalancer": "app/k8s-prod-petclini-59f1343deb/5cd96345f4644456" },
+              "matchExact": true, "period": "300", "id": "", "expression": "", "label": "요청 수" }
+          ]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "NAT 들어온 트래픽 (5분 합계)",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+              "queryMode": "Metrics", "metricQueryType": 0, "metricEditorMode": 0, "region": "ap-northeast-2",
+              "namespace": "AWS/NATGateway", "metricName": "BytesInFromDestination", "statistic": "Sum",
+              "dimensions": { "NatGatewayId": "nat-16b63db9fe0f27be6", "AvailabilityZone": "*" },
+              "matchExact": true, "period": "300", "id": "", "expression": "", "label": "들어온 양 ${PROP('Dim.AvailabilityZone')}" }
+          ]
+        }
+      ]
+    }
