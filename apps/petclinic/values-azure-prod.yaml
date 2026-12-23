@@ -4,11 +4,23 @@ web:
   image:
     repository: doloopdracr.azurecr.io/petclinic-web
     tag: f6a40a5
+  # 바쁘면 파드를 늘린다. 부하 테스트 결과를 보고 숫자를 조정한다
+  hpa:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+    cpu: 70
 
 was:
   image:
     repository: doloopdracr.azurecr.io/petclinic-was
     tag: 4fdd924
+  # 바쁘면 파드를 늘린다. 부하 테스트 결과를 보고 숫자를 조정한다
+  hpa:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+    cpu: 70
 
 # AKS App Routing Gateway API 로 외부에 노출한다. 템플릿: templates/gateway.yaml
 # 라우팅(/api → was, / → web)은 values.yaml 의 gateway.routes 기본값을 쓴다

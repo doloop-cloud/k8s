@@ -1,0 +1,29 @@
+{{- /* CPU 사용량에 따라 파드 수를 자동으로 늘리고 줄인다. 숫자는 사이트 values 파일의 web.hpa · was.hpa 에서 정한다 */ -}}
+{{- range $name := list "web" "was" }}
+{{- $app := index $.Values $name }}
+{{- if and $app.enabled $app.hpa.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "petclinic.labels" $ | nindent 4 }}
+spec:
+  # 늘리고 줄일 대상
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $app.hpa.minReplicas }}
+  maxReplicas: {{ $app.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          # 예약한 CPU(resources.requests.cpu) 대비 평균 사용률
+          type: Utilization
+          averageUtilization: {{ $app.hpa.cpu }}
+{{- end }}
+{{- end }}

@@ -1,5 +1,8 @@
+# range가 약간 for문과 비슷한 역할을 한다. list 안에 있는 값들을 하나씩 꺼내서 $name에 넣어준다.
 {{- range $name := list "web" "was" }}
+# $app에는 values.yaml에서 web, was에 해당하는 값들이 들어간다. $는 최상위
 {{- $app := index $.Values $name }}
+# 환경 별로 enabled를 켜고 끄는 방식으로 배포할 앱을 정한다. values.yaml에서 enabled가 true인 것만 배포된다.
 {{- if $app.enabled }}
 ---
 apiVersion: v1

@@ -1,3 +1,4 @@
+# 노드를 교체하거나 업그레이드할 때, PodDisruptionBudget(PDB)을 사용하여 애플리케이션의 가용성을 보장할 수 있다.
 {{- range $name := list "web" "was" }}
 {{- $app := index $.Values $name }}
 {{- if and $app.enabled $app.pdb.enabled }}
