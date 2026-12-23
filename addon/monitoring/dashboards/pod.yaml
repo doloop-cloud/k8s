@@ -1,0 +1,89 @@
+# ============================================================
+# [이 파일이 하는 일] Grafana 의 "AWS Pod (EKS)" 대시보드
+# EKS 에 떠 있는 Pod 의 상태를 한 화면에서 보여준다
+#
+# 그래프 1: Pod 별 CPU 사용량
+# 그래프 2: Pod 별 메모리 사용량
+# 그래프 3: Pod 재시작 횟수 (죽었다가 다시 뜬 Pod 찾기)
+# 그래프 4: namespace 별 실행 중인 Pod 수
+#
+# 값은 모두 Prometheus 에서 가져온다
+# 화면 위쪽 namespace 목록에서 prod / argocd / monitoring / 전체 를 고를 수 있다
+# ============================================================
+apiVersion: v1
+kind: ConfigMap # 설정 글을 EKS 에 보관하는 상자
+metadata:
+  name: grafana-dashboard-pod
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1" # 이 이름표를 보고 Grafana 가 자동으로 불러온다
+data:
+  # 아래는 대시보드 설계도(JSON). JSON 안에는 주석을 쓸 수 없다
+  pod.json: |
+    {
+      "uid": "aws-pod", "title": "AWS Pod (EKS)", "timezone": "browser",
+      "schemaVersion": 39, "refresh": "1m", "time": { "from": "now-6h", "to": "now" },
+      "templating": { "list": [
+        {
+          "name": "namespace", "label": "namespace", "type": "custom", "query": "prod,argocd,monitoring",
+          "includeAll": true, "allValue": ".*",
+          "current": { "text": "All", "value": "$__all", "selected": true },
+          "options": [
+            { "text": "All", "value": "$__all", "selected": true },
+            { "text": "prod", "value": "prod", "selected": false },
+            { "text": "argocd", "value": "argocd", "selected": false },
+            { "text": "monitoring", "value": "monitoring", "selected": false }
+          ]
+        }
+      ] },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Pod CPU 사용량 (1 = CPU 1개)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+          "fieldConfig": { "defaults": { "unit": "short", "min": 0, "decimals": 3 }, "overrides": [] },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "editorMode": "code", "range": true,
+              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[5m]))",
+              "legendFormat": "{{pod}}" }
+          ]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Pod 메모리 사용량",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
+          "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "editorMode": "code", "range": true,
+              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"})",
+              "legendFormat": "{{pod}}" }
+          ]
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "Pod 재시작 횟수 (최근 1시간, 0이 정상)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 },
+          "fieldConfig": { "defaults": { "unit": "short", "min": 0, "decimals": 0 }, "overrides": [] },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "editorMode": "code", "range": true,
+              "expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[1h]))",
+              "legendFormat": "{{pod}}" }
+          ]
+        },
+        {
+          "id": 4, "type": "timeseries", "title": "실행 중인 Pod 수 (namespace 별)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 9 },
+          "fieldConfig": { "defaults": { "unit": "short", "min": 0, "decimals": 0 }, "overrides": [] },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "editorMode": "code", "range": true,
+              "expr": "sum by (namespace) (kube_pod_status_phase{namespace=~\"$namespace\", phase=\"Running\"})",
+              "legendFormat": "{{namespace}}" }
+          ]
+        }
+      ]
+    }

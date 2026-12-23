@@ -1,0 +1,91 @@
+# ============================================================
+# [이 파일이 하는 일] Grafana 의 "로그" 대시보드
+# Explore 에서 매번 검색하지 않아도 로그를 한 화면에서 볼 수 있다
+#
+# 그래프 1: Pod 에러 개수 (5분마다 몇 건인지 선으로 표시)
+# 그래프 2: Pod 로그 내용
+# 그래프 3: RDS 에러 로그
+# 그래프 4: RDS 느린 쿼리 로그
+#
+# Pod 로그는 Loki, RDS 로그는 CloudWatch 에서 가져온다
+# 화면 위쪽 namespace 목록에서 prod / argocd / monitoring 을 고를 수 있다
+# ============================================================
+apiVersion: v1
+kind: ConfigMap # 설정 글을 EKS 에 보관하는 상자
+metadata:
+  name: grafana-dashboard-logs
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1" # 이 이름표를 보고 Grafana 가 자동으로 불러온다
+data:
+  # 아래는 대시보드 설계도(JSON). JSON 안에는 주석을 쓸 수 없다
+  logs.json: |
+    {
+      "uid": "logs", "title": "AWS 로그 (Pod, RDS)", "timezone": "browser",
+      "schemaVersion": 39, "refresh": "5m", "time": { "from": "now-24h", "to": "now" },
+      "templating": { "list": [
+        {
+          "name": "namespace", "label": "namespace", "type": "custom", "query": "prod,argocd,monitoring",
+          "current": { "text": "prod", "value": "prod", "selected": true },
+          "options": [
+            { "text": "prod", "value": "prod", "selected": true },
+            { "text": "argocd", "value": "argocd", "selected": false },
+            { "text": "monitoring", "value": "monitoring", "selected": false }
+          ]
+        }
+      ] },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Pod 에러 개수 ($namespace, 5분 합계)",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 0 },
+          "interval": "5m",
+          "fieldConfig": { "defaults": { "unit": "short", "min": 0, "noValue": "0" }, "overrides": [] },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "loki", "uid": "loki" },
+              "editorMode": "code", "queryType": "range",
+              "expr": "sum by (pod) (count_over_time({namespace=\"$namespace\"} |~ \"(?i)error\" [5m]))",
+              "legendFormat": "{{pod}}" }
+          ]
+        },
+        {
+          "id": 2, "type": "logs", "title": "Pod 로그 ($namespace)",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "gridPos": { "h": 12, "w": 24, "x": 0, "y": 7 },
+          "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending", "dedupStrategy": "none" },
+          "targets": [
+            { "refId": "A", "datasource": { "type": "loki", "uid": "loki" },
+              "editorMode": "code", "queryType": "range", "maxLines": 200,
+              "expr": "{namespace=\"$namespace\"}" }
+          ]
+        },
+        {
+          "id": 3, "type": "logs", "title": "RDS 에러 로그",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+          "gridPos": { "h": 10, "w": 12, "x": 0, "y": 19 },
+          "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending", "dedupStrategy": "none" },
+          "targets": [
+            { "refId": "A", "id": "", "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+              "queryMode": "Logs", "queryLanguage": "CWLI", "region": "ap-northeast-2",
+              "logGroups": [ {
+                "arn": "arn:aws:logs:ap-northeast-2:369992801287:log-group:/aws/rds/instance/doloop-dr-mysql-main/error:*",
+                "name": "/aws/rds/instance/doloop-dr-mysql-main/error" } ],
+              "expression": "fields @timestamp, @message | sort @timestamp desc | limit 100" }
+          ]
+        },
+        {
+          "id": 4, "type": "logs", "title": "RDS 느린 쿼리 로그 (없으면 정상)",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+          "gridPos": { "h": 10, "w": 12, "x": 12, "y": 19 },
+          "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending", "dedupStrategy": "none" },
+          "targets": [
+            { "refId": "A", "id": "", "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+              "queryMode": "Logs", "queryLanguage": "CWLI", "region": "ap-northeast-2",
+              "logGroups": [ {
+                "arn": "arn:aws:logs:ap-northeast-2:369992801287:log-group:/aws/rds/instance/doloop-dr-mysql-main/slowquery:*",
+                "name": "/aws/rds/instance/doloop-dr-mysql-main/slowquery" } ],
+              "expression": "fields @timestamp, @message | sort @timestamp desc | limit 100" }
+          ]
+        }
+      ]
+    }
