@@ -6,12 +6,25 @@ web:
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-web
     tag: f6a40a5
+  # DR 전환 때 true 로 바꾼다. 켜면 위의 replicas 대신 2~3개로 자동 조절한다 (EKS 에 metrics-server 필요)
+  hpa:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 3
+    cpu: 70
 
 was:
   replicas: 0
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-was
     tag: 4fdd924
+  # DR 전환 때 true 로 바꾼다. 켜면 위의 replicas: 0 대신 1~3개가 뜬다
+  # RDS 전환(bootstrap-DB 의 failover Job)이 끝난 뒤에 켠다. 복제 중에 was 가 뜨면 복제가 깨질 수 있다
+  hpa:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 3
+    cpu: 70
 
 # EKS Auto Mode 의 ALB 를 Ingress 로 만든다 (Gateway API 대신). 템플릿: templates/ingress.yaml
 gateway:
