@@ -2,22 +2,51 @@
 # image.tag 는 app 저장소 bump-k8s 가 yq 로 바꾼다 (.web.image.tag · .was.image.tag). 키 이름을 바꾸면 app 워크플로도 고친다
 # Pilot Light: 평상시에는 띄우지 않고, DR 전환 때 replicas 를 늘린다
 web:
-  replicas: 0
+  replicas: 2
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-web
-    tag: latest
+    tag: f6a40a5
+  # DR 전환 때 true 로 바꾼다. 켜면 위의 replicas 대신 2~3개로 자동 조절한다 (EKS 에 metrics-server 필요)
+  hpa:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 3
+    cpu: 70
 
 was:
   replicas: 0
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/petclinic-was
-    tag: latest
+    tag: 4fdd924
+  # DR 전환 때 true 로 바꾼다. 켜면 위의 replicas: 0 대신 1~3개가 뜬다
+  # RDS 전환(bootstrap-DB 의 failover Job)이 끝난 뒤에 켠다. 복제 중에 was 가 뜨면 복제가 깨질 수 있다
+  hpa:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 3
+    cpu: 70
 
-# EKS Auto Mode 의 ALB 를 Gateway API 로 만든다 (gallery-eks app-gateway.yaml 과 같은 구성)
+# EKS Auto Mode 의 ALB 를 Ingress 로 만든다 (Gateway API 대신). 템플릿: templates/ingress.yaml
 gateway:
+  enabled: false
+
+ingress:
   enabled: true
+  # IngressClassParams · IngressClass 를 이 차트가 만든다 (클러스터 범위라 클러스터마다 한 릴리스만)
   createClass: true
   className: alb
-  controllerName: eks.amazonaws.com/gateway-alb
-  awsLoadBalancer:
+  # Auto Mode ALB 컨트롤러 (EKS 내장 컨트롤러)
+  controller: eks.amazonaws.com/alb
+  # Auto Mode ALB 설정 → IngressClassParams.spec
+  awsParams:
+    # 인터넷에서 접속 가능한 ALB 를 만든다. 내부용이면 internal 로 바꾼다
     scheme: internet-facing
+  annotations:
+    # ClusterIP Service 라 파드 IP 로 직접 연결
+    alb.ingress.kubernetes.io/target-type: ip
+  # 라우팅: /api → was, / → web (지금 HTTPRoute 와 같은 규칙). 긴 경로를 먼저 적는다
+  routes:
+    - path: /api
+      service: was
+    - path: /
+      service: web
