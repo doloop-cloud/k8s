@@ -1,0 +1,110 @@
+# ============================================================
+# [이 파일이 하는 일] RDS 알람 규칙 (YACE 가 모은 CloudWatch 수치 기준)
+# 기준 숫자는 infra core/aws/modules/monitoring/locals.tf 의 rds_alarms 와 같다
+# for: 15m = CloudWatch 알람의 "5분 x 3번 연속" 과 같은 뜻
+# 울리면 Alertmanager → Slack #알람 으로 간다 (CloudWatch → 이메일 경로와 별도)
+# ============================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rds
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 규칙만 읽는다
+spec:
+  groups:
+    - name: rds
+      rules:
+        # ----- 디스크 (전체 20GiB) -----
+        - alert: RdsStorageWarning
+          expr: aws_rds_free_storage_space_minimum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} <= 6 * 1024 * 1024 * 1024
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] RDS 디스크 70% 이상 사용 (남은 용량 {{ $value | humanize1024 }}B)"
+        - alert: RdsStorageCritical
+          expr: aws_rds_free_storage_space_minimum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} <= 4 * 1024 * 1024 * 1024
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] RDS 디스크 80% 이상 사용 (남은 용량 {{ $value | humanize1024 }}B)"
+
+        # ----- 메모리 (전체 2GiB) -----
+        - alert: RdsMemoryWarning
+          expr: aws_rds_freeable_memory_minimum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} <= 410 * 1024 * 1024
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] RDS 메모리 80% 이상 사용 (남은 메모리 {{ $value | humanize1024 }}B)"
+        - alert: RdsMemoryCritical
+          expr: aws_rds_freeable_memory_minimum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} <= 205 * 1024 * 1024
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] RDS 메모리 90% 이상 사용 (남은 메모리 {{ $value | humanize1024 }}B)"
+
+        # ----- 연결 수 (최대 150개 가정) -----
+        - alert: RdsConnectionsWarning
+          expr: aws_rds_database_connections_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 105
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] RDS 연결 수 70% 이상 ({{ $value }}개 / 150)"
+        - alert: RdsConnectionsCritical
+          expr: aws_rds_database_connections_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 120
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] RDS 연결 수 80% 이상 ({{ $value }}개 / 150)"
+
+        # ----- CPU -----
+        - alert: RdsCpuWarning
+          expr: aws_rds_cpuutilization_average{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 70
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] RDS CPU {{ $value | printf \"%.1f\" }}% (기준 70%)"
+        - alert: RdsCpuCritical
+          expr: aws_rds_cpuutilization_average{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 80
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] RDS CPU {{ $value | printf \"%.1f\" }}% (기준 80%)"
+        - alert: RdsCpuCreditLow
+          expr: aws_rds_cpucredit_balance_minimum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} <= 50
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] RDS CPU 크레딧 {{ $value }} (기준 50 이하)"
+
+        # ----- 복제 (Azure 복제가 연결된 뒤부터 작동) -----
+        - alert: RdsReplicaLagWarning
+          expr: aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 30 * 60
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] RDS 복제 지연 {{ $value | humanizeDuration }} (기준 30분)"
+        - alert: RdsReplicaLagCritical
+          expr: aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 2 * 60 * 60
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] RDS 복제 지연 {{ $value | humanizeDuration }} (기준 2시간)"
+        - alert: RdsReplicaStopped
+          expr: aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} < 0
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] RDS 복제가 30분 동안 멈춰 있습니다"
