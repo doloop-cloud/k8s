@@ -16,7 +16,7 @@ config: |-
   discovery:
     jobs:
       - type: AWS/RDS
-      dimensionNameRequirements:
+        dimensionNameRequirements:
           - DBInstanceIdentifier # DB 별 수치만 가져온다 (전체 합계 · 엔진별 묶음 제외)
         regions:
           - ap-northeast-2
