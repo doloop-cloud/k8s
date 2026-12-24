@@ -1,0 +1,35 @@
+# YACE: CloudWatch 의 RDS 메트릭을 읽어 Prometheus 로 넘긴다
+# 권한은 infra(core/aws monitoring 모듈)의 Pod Identity 로 받는다 → 아래 이름이 infra 와 같아야 한다
+
+serviceAccount:
+  create: true
+  name: yace # infra locals.tf 의 yace.service_account 와 같아야 권한이 붙는다
+
+serviceMonitor:
+  enabled: true # Prometheus 가 YACE 를 자동으로 수집한다
+  labels:
+    release: monitoring # kube-prometheus-stack 은 이 라벨이 붙은 것만 수집한다
+
+config: |-
+  apiVersion: v1alpha1
+  sts-region: ap-northeast-2
+  discovery:
+    jobs:
+      - type: AWS/RDS
+        regions:
+          - ap-northeast-2
+        period: 300   # 5분 단위 값 (CloudWatch 알람과 같은 기준)
+        length: 300
+        metrics:
+          - name: CPUUtilization
+            statistics: [Average]
+          - name: CPUCreditBalance
+            statistics: [Minimum]
+          - name: FreeStorageSpace
+            statistics: [Minimum]
+          - name: FreeableMemory
+            statistics: [Minimum]
+          - name: DatabaseConnections
+            statistics: [Maximum]
+          - name: ReplicaLag
+            statistics: [Maximum]

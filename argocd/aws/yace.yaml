@@ -1,0 +1,38 @@
+# ============================================================
+# [이 파일이 하는 일] Argo CD 에게 주는 "설치 지시서"
+# YACE 를 addon/monitoring/values-yace.yaml 설정으로 EKS 에 설치한다
+# ============================================================
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: yace # 지시서 이름
+  namespace: argocd # 지시서는 Argo CD 가 있는 곳에 둔다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io # 지시서를 지우면 설치한 것도 함께 지운다
+spec:
+  project: default
+  # ----- 1. 무엇을 설치할까 -----
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts # 차트를 받는 곳
+      chart: yet-another-cloudwatch-exporter # 차트 이름
+      targetRevision: 0.39.1 # 차트 버전
+      helm:
+        releaseName: yace # 설치 이름
+        valueFiles:
+          - $values/addon/monitoring/values-yace.yaml # 설정 파일
+    # 설정 파일이 있는 우리 저장소. 위에서 $values 로 부른다
+    - repoURL: https://github.com/doloop-cloud/k8s.git
+      targetRevision: main
+      ref: values
+  # ----- 2. 어디에 설치할까 -----
+  destination:
+    server: https://kubernetes.default.svc # Argo CD 가 있는 클러스터 (EKS)
+    namespace: monitoring # infra Pod Identity 연결과 같은 공간이어야 한다
+  # ----- 3. 어떻게 반영할까 -----
+  syncPolicy:
+    automated: # Git 이 바뀌면 자동으로 반영한다
+      prune: true # Git 에서 지운 것은 EKS 에서도 지운다
+      selfHeal: true # EKS 에서 직접 바꾼 것은 Git 내용으로 되돌린다
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
