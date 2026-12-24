@@ -26,6 +26,10 @@ spec: #여기서 부터 실제 내용
         valueFiles:
           - $values/addon/monitoring/values.yaml
           - $values/addon/monitoring/values-aws.yaml
+              # 알람 · Slack 설정 폴더를 EKS 에 설치한다
+    - repoURL: https://github.com/doloop-cloud/k8s.git
+      targetRevision: main
+      path: addon/monitoring/alerts
           
 
     # 위 valueFiles 의 $values 가 가리키는 이 저장소    
@@ -49,3 +53,5 @@ spec: #여기서 부터 실제 내용
       - CreateNamespace=true
       # Prometheus CRD 가 커서 일반 apply 로는 "Too long" 오류가 난다
       - ServerSideApply=true
+
+      
