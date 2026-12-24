@@ -23,3 +23,10 @@ grafana: #그라파나 설정
       access: proxy
       editable: false
       url: http://loki:3100 # EKS 안의 Loki 주소
+
+      
+# AlertmanagerConfig 가 monitoring 네임스페이스 알람만 받는 기본 동작을 끈다 → 모든 알람이 Slack 으로 간다
+alertmanager:
+  alertmanagerSpec:
+    alertmanagerConfigMatcherStrategy:
+      type: None

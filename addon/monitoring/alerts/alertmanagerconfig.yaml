@@ -1,0 +1,27 @@
+# Alertmanager → Slack. Webhook 주소는 Secret slack-webhook 에서 읽는다 (Git 에 넣지 않는다)
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: slack
+  namespace: monitoring
+spec:
+  route:
+    receiver: slack
+    groupBy: ["alertname", "namespace"] # 같은 알람은 묶어서 한 번에 보낸다
+    groupWait: 30s
+    repeatInterval: 4h # 해결 안 된 알람은 4시간마다 다시 알린다
+    matchers:
+      # Watchdog 은 "알람 시스템이 살아 있다"는 신호로 항상 울린다 → Slack 으로 보내지 않는다
+      - name: alertname
+        matchType: "!~"
+        value: "Watchdog|InfoInhibitor"
+  receivers:
+    - name: slack
+      slackConfigs:
+        - apiURL:
+            name: slack-webhook
+            key: url
+          channel: "#알람"
+          sendResolved: true # 해결되면 "해결됨"도 보낸다
+          title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+          text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ .Annotations.description }}{{ "\n" }}{{ end }}'
