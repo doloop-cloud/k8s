@@ -1,0 +1,36 @@
+# was 전용 DB 계정: 비밀번호를 AKS 로 가져오고(ExternalSecret), Azure MySQL 에 계정을 등록한다(Job)
+# 여기서 만든 계정은 RDS 로 넘어가지 않는다. RDS 는 다른 비밀번호를 쓴다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: db-account
+  namespace: argocd
+
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/doloop-cloud/k8s.git
+    targetRevision: main
+    path: addon/db-account/azure
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: db-ops
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    # External Secrets 설치와 prod-petclinic 네임스페이스 생성(petclinic-prod)이 끝날 때까지 다시 시도한다
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m

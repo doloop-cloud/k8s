@@ -15,6 +15,11 @@ was:
   image:
     repository: doloopdracr.azurecr.io/petclinic-was
     tag: 4fdd924
+  config:
+    # Azure MySQL 주소 (infra deploy 로그의 core/azure mysql.fqdn)
+    DB_HOST: doloop-dr-mysql-main.mysql.database.azure.com
+  # DB_USER · DB_PASSWORD 가 든 Secret. addon/db-account/azure/external-secret.yaml 이 만든다
+  secretName: was-db
   # 바쁘면 파드를 늘린다. 부하 테스트 결과를 보고 숫자를 조정한다
   hpa:
     enabled: true
