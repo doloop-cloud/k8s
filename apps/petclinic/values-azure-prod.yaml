@@ -7,9 +7,21 @@ web:
   # 바쁘면 파드를 늘린다. 부하 테스트 결과를 보고 숫자를 조정한다
   hpa:
     enabled: true
-    minReplicas: 1
+    # 2개 이상이어야 PDB(최소 1개 유지)에 막히지 않고 노드를 정리할 수 있다
+    minReplicas: 2
     maxReplicas: 3
     cpu: 70
+  # 파드 2개를 서로 다른 AZ 에 둔다 → 노드도 AZ 2곳에 1대씩 생긴다
+  zoneSpread: true
+  # 카나리 배포: 이미지 태그가 바뀌면 새 버전에 10% → 50% 로 1분씩 보내 보고 100% 로 올린다 (테스트 환경이라 짧게 잡았다)
+  # 평소(새 버전이 없을 때)에는 기존 버전이 100% 를 받는다
+  canary:
+    enabled: true
+    steps:
+      - setWeight: 10
+      - pause: { duration: 1m }
+      - setWeight: 50
+      - pause: { duration: 1m }
 
 was:
   image:
@@ -23,9 +35,21 @@ was:
   # 바쁘면 파드를 늘린다. 부하 테스트 결과를 보고 숫자를 조정한다
   hpa:
     enabled: true
-    minReplicas: 1
+    # 2개 이상이어야 PDB(최소 1개 유지)에 막히지 않고 노드를 정리할 수 있다
+    minReplicas: 2
     maxReplicas: 3
     cpu: 70
+  # 파드 2개를 서로 다른 AZ 에 둔다 → 노드도 AZ 2곳에 1대씩 생긴다
+  zoneSpread: true
+  # 카나리 배포: 이미지 태그가 바뀌면 새 버전에 10% → 50% 로 1분씩 보내 보고 100% 로 올린다 (테스트 환경이라 짧게 잡았다)
+  # 평소(새 버전이 없을 때)에는 기존 버전이 100% 를 받는다
+  canary:
+    enabled: true
+    steps:
+      - setWeight: 10
+      - pause: { duration: 1m }
+      - setWeight: 50
+      - pause: { duration: 1m }
 
 # AKS App Routing Gateway API 로 외부에 노출한다. 템플릿: templates/gateway.yaml
 # 라우팅(/api → was, / → web)은 values.yaml 의 gateway.routes 기본값을 쓴다
