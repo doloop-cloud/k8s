@@ -1,0 +1,63 @@
+# EKS 노드 풀: 비용을 줄이려고 저렴한 T 시리즈(버스터블) 노드를 먼저 쓴다
+# EKS Auto Mode 의 기본 노드 풀(general-purpose)은 그대로 둔다. 이 풀이 가득 차거나 T 시리즈를 못 구하면 기본 풀이 받는다
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: burstable
+spec:
+  # 숫자가 큰 풀을 먼저 쓴다 (적지 않은 풀은 0)
+  weight: 10
+
+  template:
+    spec:
+      # Auto Mode 는 Never 를 쓸 수 없다 (노드 수명 최대 21일 강제)
+      # expireAfter + 종료 유예(기본 24h) ≤ 21일 → 최대 480h
+      # 14일(7의 배수)로 두면, 일요일 새벽에 만든 노드가 2주 뒤 일요일 새벽에 만료된다
+      expireAfter: 336h
+
+      # 노드의 OS 이미지 · 디스크 설정. Auto Mode 가 만들어 둔 default 를 같이 쓴다
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: default
+
+      # 어떤 노드를 만들지
+      # Auto Mode 는 Linux 만 지원해서 kubernetes.io/os 조건은 쓰지 않는다
+      requirements:
+        # vCPU 2개 · 메모리 4GiB (지금 노드 c5a.large 와 메모리가 같다. 평시 실사용 약 2.1GiB)
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["t3a.medium"]
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        # 스팟은 중간에 회수될 수 있어 쓰지 않는다 (DR 용 클러스터)
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+
+  # 이 풀이 만드는 노드의 vCPU 합계 상한 (2 vCPU 노드 3대)
+  # 평소에는 1대. 나머지는 노드 교체 · DR 전환(web · was) 때 쓸 여유분이다 (넘치면 기본 풀이 받는다)
+  limits:
+    cpu: "6"
+
+  disruption:
+    # 비었거나 다른 노드로 합칠 수 있는 노드는 5분 뒤 정리한다
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 5m
+
+    # 노드 교체 시간 제한. Auto Mode 는 노드 이미지를 매주 갱신하고 수명이 최대 21일이라 교체를 끌 수 없다
+    # 여러 규칙이 동시에 걸리면 가장 엄격한 값을 쓴다. schedule 은 UTC 기준이다 (KST = UTC + 9)
+    budgets:
+      # 빈 노드 삭제는 언제든 한다 (파드가 없어서 재시작이 없다)
+      - nodes: "1"
+        reasons: ["Empty"]
+      # 새 이미지 교체 · 합치기는 한 번에 1대까지
+      - nodes: "1"
+        reasons: ["Drifted", "Underutilized"]
+      # 그 외 시간에는 막는다 → KST 일요일 03:00 ~ 05:00 에만 교체한다
+      # UTC 토 20:00(= KST 일 05:00)부터 166시간 = 다음 UTC 토 18:00(= KST 일 03:00)까지
+      - nodes: "0"
+        reasons: ["Drifted", "Underutilized"]
+        schedule: "0 20 * * 6"
+        duration: 166h
