@@ -3,8 +3,17 @@
 {{- $app := index $.Values $name }}
 {{- if $app.enabled }}
 ---
+{{- /* canary 를 켜면 Deployment 대신 Rollout(Argo Rollouts)으로 만든다. 파드 내용은 같고 교체 방식(strategy)만 다르다 */}}
+{{- if $app.canary.enabled }}
+{{- if not $.Values.gateway.enabled }}
+{{- fail (printf "%s.canary 는 gateway.enabled: true 일 때만 켤 수 있습니다 (HTTPRoute 로 비율을 나눈다)" $name) }}
+{{- end }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ $name }}
   labels:
@@ -17,10 +26,26 @@ spec:
 
   #새 버전을 배포할 때 기존 Pod를 어떤 방식으로 교체할지 정하는 설정
   strategy:
+    {{- if $app.canary.enabled }}
+    canary:
+      stableService: {{ $name }} # 기존 버전으로 가는 Service
+      canaryService: {{ $name }}-canary # 새 버전으로 가는 Service
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: petclinic # 이 HTTPRoute 의 비율을 바꾼다 (templates/gateway.yaml)
+            namespace: {{ $.Release.Namespace }}
+      steps:
+        {{- toYaml $app.canary.steps | nindent 8 }}
+  # 새 파드가 10분 안에 준비되지 않으면 스스로 중단하고 기존 버전으로 100% 되돌린다
+  progressDeadlineSeconds: 600
+  progressDeadlineAbort: true
+    {{- else }}
     type: RollingUpdate
     rollingUpdate:
       maxUnavailable: 25% #교체 중 부족해도 되는 비율
       maxSurge: 25%  # 교체 중 더 띄워도 되는 비율
+    {{- end }}
 
   # 어떤 Pod가 내 것인지 찾을 수 있도록 이름표 다는 것
   selector:
@@ -42,6 +67,19 @@ spec:
       {{- with $.Values.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      {{- if $app.zoneSpread }}
+      # 파드를 서로 다른 AZ 에 나눠 띄운다. 노드도 AZ 마다 생겨 AZ 하나가 멈춰도 나머지가 받는다
+      topologySpreadConstraints:
+        - topologyKey: topology.kubernetes.io/zone
+          maxSkew: 1
+          minDomains: 2 # 최소 AZ 2곳에 나눈다
+          whenUnsatisfiable: DoNotSchedule # 한 AZ 에 몰릴 바에는 다른 AZ 에 새 노드가 생기길 기다린다
+          nodeTaintsPolicy: Honor # 우리 파드를 못 띄우는 시스템 노드의 AZ 는 세지 않는다
+          labelSelector:
+            matchLabels:
+              {{- include "petclinic.selector" $name | nindent 14 }}
       {{- end }}
 
       # 앱을 켜기 전에 기다리게 하는 기능을 위해 넣은 것

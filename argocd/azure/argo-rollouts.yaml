@@ -1,0 +1,77 @@
+# Argo Rollouts: 새 버전에 트래픽을 조금씩 보내는 카나리 배포 도구
+# 배포 단계(10% → 50% → 100%)는 apps/petclinic/values-azure-prod.yaml 의 canary 에서 정한다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-rollouts
+  namespace: argocd
+  # finalizers 를 두지 않는다. 이 지시서를 실수로 지웠을 때 Rollout(web · was)까지 함께 지워지지 않게 한다
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-rollouts
+    targetRevision: 2.44.2 # Argo Rollouts v1.11.0
+    helm:
+      releaseName: argo-rollouts
+      valuesObject:
+        controller:
+          replicas: 1
+          # 작게 예약한다 (AKS Automatic 은 예약량이 넘치면 노드를 더 띄운다 → 비용)
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+
+          # Gateway API 플러그인: HTTPRoute 의 비율(weight)을 바꿔 준다
+          # 컨트롤러가 뜨기 전에 플러그인 파일을 이미지에서 복사해 둔다
+          initContainers:
+            - name: copy-gwapi-plugin
+              image: ghcr.io/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi:v0.18.0
+              command: ["/bin/sh", "-c"]
+              args: ["cp /bin/rollouts-plugin-trafficrouter-gatewayapi /plugins"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 128Mi }
+              volumeMounts:
+                - name: gwapi-plugin
+                  mountPath: /plugins
+          trafficRouterPlugins:
+            - name: argoproj-labs/gatewayAPI
+              location: file:///plugins/rollouts-plugin-trafficrouter-gatewayapi
+          volumes:
+            - name: gwapi-plugin
+              emptyDir: {}
+          volumeMounts:
+            - name: gwapi-plugin
+              mountPath: /plugins
+
+        # 쓰는 것(Gateway API)만 권한을 준다
+        providerRBAC:
+          providers:
+            istio: false
+            smi: false
+            ambassador: false
+            awsLoadBalancerController: false
+            awsAppMesh: false
+            traefik: false
+            apisix: false
+            contour: false
+            glooPlatform: false
+            gatewayAPI: true
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argo-rollouts
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true # CRD 가 커서 client-side apply 의 annotation 크기 제한에 걸린다

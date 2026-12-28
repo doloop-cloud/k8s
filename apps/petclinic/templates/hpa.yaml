@@ -12,8 +12,13 @@ metadata:
 spec:
   # 늘리고 줄일 대상
   scaleTargetRef:
+    {{- if $app.canary.enabled }}
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
+    {{- else }}
     apiVersion: apps/v1
     kind: Deployment
+    {{- end }}
     name: {{ $name }}
   minReplicas: {{ $app.hpa.minReplicas }}
   maxReplicas: {{ $app.hpa.maxReplicas }}

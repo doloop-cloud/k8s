@@ -43,6 +43,9 @@ web:
     enabled: true
     minAvailable: 1
 
+  # 파드를 서로 다른 AZ 에 나눠 띄운다. 파드가 2개 이상인 사이트에서만 켠다
+  zoneSpread: false
+
   # 파드 수 자동 조절 (templates/hpa.yaml). 켜면 위의 replicas 는 쓰지 않는다
   hpa:
     enabled: false
@@ -50,6 +53,11 @@ web:
     maxReplicas: 5
     # 목표 CPU 사용률(%). resources.requests.cpu 대비
     cpu: 70
+
+  # 카나리 배포 (Argo Rollouts). 켜면 Deployment 대신 Rollout 을 만든다. gateway.enabled: true 가 필요하다
+  canary:
+    enabled: false
+    steps: []
 
 was:
   enabled: true
@@ -78,6 +86,9 @@ was:
     enabled: true
     minAvailable: 1
 
+  # 파드를 서로 다른 AZ 에 나눠 띄운다. 파드가 2개 이상인 사이트에서만 켠다
+  zoneSpread: false
+
   # 파드 수 자동 조절 (templates/hpa.yaml). 켜면 위의 replicas 는 쓰지 않는다
   hpa:
     enabled: false
@@ -85,6 +96,11 @@ was:
     maxReplicas: 5
     # 목표 CPU 사용률(%). resources.requests.cpu 대비
     cpu: 70
+
+  # 카나리 배포 (Argo Rollouts). 켜면 Deployment 대신 Rollout 을 만든다. gateway.enabled: true 가 필요하다
+  canary:
+    enabled: false
+    steps: []
 
 # 파드 공통 보안 설정 (gallery-eks 와 같은 값)
 podSecurityContext:

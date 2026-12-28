@@ -59,6 +59,13 @@ spec:
       backendRefs:
         - name: {{ .service }}
           port: 80
+          {{- if (index $.Values .service).canary.enabled }}
+          # 평소 비율. 배포 중에는 Argo Rollouts 가 바꾼다 (Argo CD 는 이 값의 차이를 무시한다)
+          weight: 100
+        - name: {{ .service }}-canary
+          port: 80
+          weight: 0
+          {{- end }}
     {{- end }}
 {{- end }}
 {{- end }}

@@ -1,0 +1,28 @@
+# AKS 노드 풀 (비용 절감용 B 시리즈). 규칙은 addon/nodepool/azure/nodepool.yaml 에 있다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nodepool
+  namespace: argocd
+
+  # Argo CD 가 이 Application 을 지울 때, 노드 풀과 그 풀이 만든 노드도 같이 지운다 (파드는 기본 풀로 옮겨 간다)
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/doloop-cloud/k8s.git
+    targetRevision: main
+    path: addon/nodepool/azure
+
+  # NodePool 은 클러스터 범위 리소스라 namespace 는 형식상 적는다
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
