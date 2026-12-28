@@ -4,6 +4,9 @@ web:
   image:
     repository: doloopdracr.azurecr.io/petclinic-web
     tag: f6a40a5
+  # 파드가 1개라 PDB(최소 1개 유지)를 켜면 노드를 정리할 수 없다. dev 는 잠깐 끊겨도 되므로 끈다
+  pdb:
+    enabled: false
 was:
   image:
     repository: doloopdracr.azurecr.io/petclinic-was
@@ -14,6 +17,9 @@ was:
     DB_NAME: schedule_dev
   # DB_USER · DB_PASSWORD 가 든 Secret. addon/db-account/azure/external-secret.yaml 이 만든다
   secretName: was-db
+  # 파드가 1개라 PDB(최소 1개 유지)를 켜면 노드를 정리할 수 없다. dev 는 잠깐 끊겨도 되므로 끈다
+  pdb:
+    enabled: false
 
 # AKS 외부 노출 방식(Application Gateway for Containers · App Routing)을 정한 뒤 켠다
 gateway:

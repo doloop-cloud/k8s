@@ -1,0 +1,58 @@
+# AKS 노드 풀: 비용을 줄이려고 저렴한 B 시리즈(버스터블) 노드를 먼저 쓴다
+# AKS Automatic 의 기본 노드 풀(default, D 시리즈)은 그대로 둔다. 이 풀이 가득 차거나 B 시리즈를 못 구하면 기본 풀이 받는다
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: burstable
+spec:
+  # 숫자가 큰 풀을 먼저 쓴다 (적지 않은 풀은 0)
+  weight: 10
+
+  template:
+    metadata:
+      # AKS 기본 노드 풀과 같은 라벨. Karpenter 가 Cilium(네트워크)이 쓰는 자원까지 계산하게 한다
+      labels:
+        kubernetes.azure.com/mode: user
+        kubernetes.azure.com/ebpf-dataplane: cilium
+    spec:
+      # 기간이 지났다고 노드를 교체하지 않는다 (AKS 기본 노드 풀과 같다)
+      expireAfter: Never
+
+      # Cilium 이 준비되기 전에는 파드를 받지 않는다. 준비되면 Cilium 이 이 표시를 지운다
+      startupTaints:
+        - key: node.cilium.io/agent-not-ready
+          value: "true"
+          effect: NoExecute
+
+      # 노드의 OS 이미지 · 디스크 설정. AKS 가 만들어 둔 default 를 같이 쓴다
+      nodeClassRef:
+        group: karpenter.azure.com
+        kind: AKSNodeClass
+        name: default
+
+      # 어떤 노드를 만들지
+      requirements:
+        # vCPU 2개 · 메모리 8GiB
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["Standard_B2as_v2"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        # 스팟은 중간에 회수될 수 있어 쓰지 않는다
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+
+  # 이 풀이 만드는 노드의 vCPU 합계 상한 (2 vCPU 노드 3대)
+  # 평소에는 AZ 2곳에 1대씩 2대. 1대는 노드 교체 · 카나리 배포 때 잠깐 쓸 여유분이다 (없으면 비싼 D 시리즈가 뜬다)
+  limits:
+    cpu: "6"
+
+  # 비었거나 다른 노드로 합칠 수 있는 노드는 5분 뒤 정리한다
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 5m
