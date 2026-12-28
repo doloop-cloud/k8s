@@ -25,6 +25,11 @@ was:
     minReplicas: 1
     maxReplicas: 3
     cpu: 70
+  config:
+    # RDS 주소 (infra deploy 로그의 rds.mysql.fqdn)
+    DB_HOST: doloop-dr-mysql-main.cjoqaqk2yloa.ap-northeast-2.rds.amazonaws.com
+  # DB_USER · DB_PASSWORD 가 든 Secret. addon/db-account/aws/external-secret.yaml 이 만든다
+  secretName: was-db
 
 # EKS Auto Mode 의 ALB 를 Ingress 로 만든다 (Gateway API 대신). 템플릿: templates/ingress.yaml
 gateway:

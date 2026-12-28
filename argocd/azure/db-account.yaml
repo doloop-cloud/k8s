@@ -27,7 +27,7 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-    # External Secrets 설치와 prod-petclinic 네임스페이스 생성(petclinic-prod)이 끝날 때까지 다시 시도한다
+    # External Secrets 설치와 prod-petclinic · dev-petclinic 네임스페이스 생성(petclinic-prod · petclinic-dev)이 끝날 때까지 다시 시도한다
     retry:
       limit: 10
       backoff:
