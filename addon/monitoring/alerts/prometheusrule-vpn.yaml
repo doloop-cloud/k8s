@@ -1,0 +1,27 @@
+# VPN 터널 알람 (YACE 가 모은 CloudWatch 수치 기준)
+# 연결 2개의 평균값을 더하고 2를 곱하면 켜진 터널 수(최대 4)가 된다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vpn
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 규칙만 읽는다
+spec:
+  groups:
+    - name: vpn
+      rules:
+        - alert: VpnTunnelWarning
+          expr: (sum(aws_vpn_tunnel_state_average) * 2 >= 1.5) < 3.5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] VPN 터널 4개 중 {{ $value | printf \"%.0f\" }}개만 연결됨"
+        - alert: VpnTunnelCritical
+          expr: sum(aws_vpn_tunnel_state_average) * 2 < 1.5
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] VPN 터널 4개 중 {{ $value | printf \"%.0f\" }}개만 연결됨 (0개면 복제 중단)"
