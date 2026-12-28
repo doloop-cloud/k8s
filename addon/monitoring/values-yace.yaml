@@ -35,3 +35,21 @@ config: |-
             statistics: [Maximum]
           - name: ReplicaLag
             statistics: [Maximum]
+                # VPN: Azure 와 연결된 터널 (연결 2개 x 터널 2개 = 4개)
+      - type: AWS/VPN
+        searchTags: # 같은 계정의 다른 프로젝트 VPN 은 제외한다
+          - key: Organization
+            value: ^doloop$
+          - key: Project
+            value: ^dr$
+        dimensionNameRequirements:
+          - VpnId # VPN 연결별 수치만 가져온다
+        regions:
+          - ap-northeast-2
+        period: 300
+        length: 300
+        metrics:
+          - name: TunnelState
+            statistics: [Average] # 터널 2개 중 1개만 켜져 있으면 0.5
+          - name: TunnelDataIn
+            statistics: [Sum]
