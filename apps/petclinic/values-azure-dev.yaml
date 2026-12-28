@@ -8,6 +8,13 @@ was:
   image:
     repository: doloopdracr.azurecr.io/petclinic-was
     tag: 4fdd924
+  config:
+    # 운영과 같은 MySQL 서버를 쓰지만 DB 와 계정은 dev 전용이다
+    DB_HOST: doloop-dr-mysql-main.mysql.database.azure.com
+    DB_NAME: schedule_dev
+  # DB_USER · DB_PASSWORD 가 든 Secret. addon/db-account/azure/external-secret.yaml 이 만든다
+  secretName: was-db
+
 # AKS 외부 노출 방식(Application Gateway for Containers · App Routing)을 정한 뒤 켠다
 gateway:
   enabled: false
