@@ -1,0 +1,20 @@
+# AKS Automatic 은 kube-proxy 를 쓰지 않는다 (Cilium)
+kubeProxy:
+  enabled: false
+
+# AKS Automatic 보안 정책에 막힐 수 있어 처음에는 끈다
+nodeExporter:
+  enabled: false
+
+# Prometheus 메트릭을 Azure 디스크에 저장한다
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: managed-csi
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
