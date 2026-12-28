@@ -23,3 +23,23 @@ grafana: #그라파나 설정
       access: proxy
       editable: false
       url: http://loki:3100 # EKS 안의 Loki 주소
+
+      
+# AlertmanagerConfig 가 monitoring 네임스페이스 알람만 받는 기본 동작을 끈다 → 모든 알람이 Slack 으로 간다
+alertmanager:
+  alertmanagerSpec:
+    alertmanagerConfigMatcherStrategy:
+      type: None
+
+# Prometheus 메트릭을 디스크(PVC)에 저장한다
+prometheus:
+  prometheusSpec:
+    retention: 7d # 7일 보관
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: monitoring-gp3 # Loki 설정에서 만든 것을 같이 쓴다
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
