@@ -95,12 +95,12 @@ spec:
           annotations:
             summary: "[주의] RDS 복제 지연 {{ $value | humanizeDuration }} (기준 30분)"
         - alert: RdsReplicaLagCritical
-          expr: aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 2 * 60 * 60
+          expr: aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} >= 1 * 60 * 60
           for: 15m
           labels:
             severity: critical
           annotations:
-            summary: "[위험] RDS 복제 지연 {{ $value | humanizeDuration }} (기준 2시간)"
+            summary: "[위험] RDS 복제 지연 {{ $value | humanizeDuration }} (기준 1시간)"
         - alert: RdsReplicaStopped
           expr: aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} < 0
           for: 30m
