@@ -15,8 +15,9 @@ web:
   zoneSpread: true
   # 카나리 배포: 이미지 태그가 바뀌면 새 버전에 10% → 50% 로 1분씩 보내 보고 100% 로 올린다 (테스트 환경이라 짧게 잡았다)
   # 평소(새 버전이 없을 때)에는 기존 버전이 100% 를 받는다
+  # 지금은 꺼 둔다: AKS 에서 web-canary · was-canary Service 가 만들어지지 않아 Rollout 이 뜨지 못했다 (InvalidSpec)
   canary:
-    enabled: true
+    enabled: false
     steps:
       - setWeight: 10
       - pause: { duration: 1m }
@@ -43,8 +44,9 @@ was:
   zoneSpread: true
   # 카나리 배포: 이미지 태그가 바뀌면 새 버전에 10% → 50% 로 1분씩 보내 보고 100% 로 올린다 (테스트 환경이라 짧게 잡았다)
   # 평소(새 버전이 없을 때)에는 기존 버전이 100% 를 받는다
+  # 지금은 꺼 둔다: AKS 에서 web-canary · was-canary Service 가 만들어지지 않아 Rollout 이 뜨지 못했다 (InvalidSpec)
   canary:
-    enabled: true
+    enabled: false
     steps:
       - setWeight: 10
       - pause: { duration: 1m }
