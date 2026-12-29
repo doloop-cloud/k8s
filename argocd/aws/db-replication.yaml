@@ -1,0 +1,36 @@
+# Azure MySQL → RDS 복제의 첫 연결을 자동으로 한다 (infra 저장소 bootstrap-DB 의 connect-replication Job)
+#
+# 사람이 할 일은 infra 저장소 bootstrap-DB/k8s/config.env 에 시작 위치 두 줄을 적어 main 에 올리는 것뿐이다.
+#   - 시작 위치가 CHANGE_ME 이면 : Job 이 연결하지 않고 실패로 멈춘다 (이 앱이 Degraded 로 보이는 것이 정상)
+#   - 시작 위치를 적어 올리면    : Argo CD 가 Job 을 새로 띄워 연결한다
+#   - 이미 연결된 뒤 다시 뜨면   : 앱 계정 비밀번호만 맞추고 끝난다
+#
+# DB 비우기 · 재구축 · 장애 전환 · 놓친 변경 꺼내기(k8s/manual)는 여기서 배포하지 않는다. 사람이 직접 띄운다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: db-replication
+  namespace: argocd
+
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # 다른 앱과 달리 k8s 가 아니라 infra 저장소를 읽는다. kustomization.yaml 에 적힌 것만 배포된다
+  source:
+    repoURL: https://github.com/doloop-cloud/infra.git
+    targetRevision: main
+    path: bootstrap-DB
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: db-ops
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
