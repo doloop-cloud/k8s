@@ -6,10 +6,46 @@ kubeProxy:
 nodeExporter:
   enabled: false
 
+# AKS Automatic 은 kube-system 에 만드는 것을 막는다. 그래서 kube-system 을 거치는 수집은 끈다
+coreDns:
+  enabled: false
+kubelet:
+  enabled: false # 대신 아래 additionalScrapeConfigs 에서 직접 수집한다
+
 # Prometheus 메트릭을 Azure 디스크에 저장한다
 prometheus:
   prometheusSpec:
     retention: 7d
+    # 노드 목록을 직접 보고 kubelet 에서 Pod CPU, 메모리, PVC 수치를 가져온다
+    additionalScrapeConfigs:
+      - job_name: kubelet # 노드, PVC 수치
+        scheme: https
+        metrics_path: /metrics
+        honor_labels: true
+        kubernetes_sd_configs:
+          - role: node
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        relabel_configs: &kubelet-labels
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+          - source_labels: [__metrics_path__]
+            target_label: metrics_path
+          - target_label: job
+            replacement: kubelet
+      - job_name: kubelet-cadvisor # Pod CPU, 메모리 수치
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        honor_labels: true
+        kubernetes_sd_configs:
+          - role: node
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        relabel_configs: *kubelet-labels
     resources:
       requests: { cpu: 100m, memory: 512Mi }
       limits: { memory: 1536Mi }
@@ -47,6 +83,8 @@ kube-state-metrics:
     limits: { memory: 256Mi }
 
 prometheusOperator:
+  kubeletService:
+    enabled: false # kube-system 에 kubelet 주소 목록을 만들지 않는다
   resources:
     requests: { cpu: 100m, memory: 100Mi }
     limits: { memory: 256Mi }
