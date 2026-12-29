@@ -1,4 +1,4 @@
-# Argo CD 설치 지시서: AWS 의 DR 지표(복제, VPN, ALB)를 가져오는 YACE 를 AKS 에 설치한다
+# Argo CD 설치 지시서: AWS 의 RDS, LB 지표를 가져오는 YACE 를 AKS 에 설치한다
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
