@@ -24,11 +24,11 @@ spec:
           value: "true"
           effect: NoExecute
 
-      # 노드의 OS 이미지 · 디스크 설정. AKS 가 만들어 둔 default 를 같이 쓴다
+      # 노드의 OS 이미지 · DNS 설정 (nodeclass.yaml). default 는 vCPU 2개인 노드를 쓸 수 없다
       nodeClassRef:
         group: karpenter.azure.com
         kind: AKSNodeClass
-        name: default
+        name: burstable
 
       # 어떤 노드를 만들지
       requirements:
