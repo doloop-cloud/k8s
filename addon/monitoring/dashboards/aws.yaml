@@ -7,7 +7,7 @@
 # 묶음 2. VPN 메트릭           <- YACE
 # 묶음 3. RDS 메트릭           <- CloudWatch
 # 묶음 4. Pod · PVC 메트릭     <- Prometheus
-# 묶음 5. ALB 메트릭           <- CloudWatch (DR 전환 후 확인)
+# 묶음 5. ALB 메트릭           <- YACE (DR 전환 후 확인)
 # 묶음 6. 로그                 <- Loki, CloudWatch Logs
 # 묶음 7. 준비 중              <- Blackbox, Argo CD 메트릭을 켜면 표시된다
 #
@@ -17,7 +17,7 @@
 # Grafana 화면에서는 그래프 제목 옆 i 표시에 마우스를 올리면 보인다
 #
 # 화면 위쪽 "Pod namespace" 목록은 Pod 메트릭과 Pod 로그에만 적용된다
-# ALB 를 새로 만들면 이름이 바뀌므로 이 파일도 고쳐야 한다
+# ALB 는 이름 앞부분(k8s-prod-petclini-)만 비교하므로 새로 만들어져도 이 파일을 고치지 않아도 된다
 # ============================================================
 apiVersion: v1
 kind: ConfigMap # 설정 글을 EKS 에 보관하는 상자
@@ -200,35 +200,35 @@ data:
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"100 * (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)","legendFormat":"{{persistentvolumeclaim}}"}
          ]},
 
-        {"//":"#################### 묶음 5. ALB 메트릭 (CloudWatch, DR 전환 후 확인) ####################",
-         "id":19,"type":"row","title":"ALB 메트릭 (CloudWatch, DR 전환 후 확인)",
+        {"//":"#################### 묶음 5. ALB 메트릭 (YACE, DR 전환 후 확인) ####################",
+         "id":19,"type":"row","title":"ALB 메트릭 (YACE, DR 전환 후 확인)",
          "collapsed":false,
          "gridPos":{"h":1,"w":24,"x":0,"y":56},
          "panels":[]},
-        {"//":"### [네트워크 메트릭 / CloudWatch] 사용자 요청이 얼마나 들어오는지",
-         "description":"[네트워크 메트릭 / CloudWatch] 사용자 요청이 얼마나 들어오는지",
-         "id":20,"type":"timeseries","title":"ALB 요청 수 (5분 합계)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
+        {"//":"### [네트워크 메트릭 / YACE] 사용자 요청이 얼마나 들어오는지",
+         "description":"[네트워크 메트릭 / YACE] 사용자 요청이 얼마나 들어오는지",
+         "id":20,"type":"timeseries","title":"ALB 요청 수 (5분 합계)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":0,"y":57},
          "fieldConfig":{"defaults":{"unit":"short","min":0},"overrides":[]},
          "targets":[
-          {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/ApplicationELB","metricName":"RequestCount","statistic":"Sum","dimensions":{"LoadBalancer":"app/k8s-prod-petclini-59f1343deb/5cd96345f4644456"},"matchExact":true,"period":"300","id":"","expression":"","label":"요청 수"}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_applicationelb_request_count_sum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"})","legendFormat":"요청 수"}
          ]},
-        {"//":"### [네트워크 메트릭 / CloudWatch] 앱 Pod 가 요청받을 준비가 됐는지",
-         "description":"[네트워크 메트릭 / CloudWatch] 앱 Pod 가 요청받을 준비가 됐는지",
-         "id":24,"type":"timeseries","title":"ALB 정상 Pod 수 (0이면 중단)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
+        {"//":"### [네트워크 메트릭 / YACE] 앱 Pod 가 요청받을 준비가 됐는지",
+         "description":"[네트워크 메트릭 / YACE] 앱 Pod 가 요청받을 준비가 됐는지",
+         "id":24,"type":"timeseries","title":"ALB 정상 Pod 수 (0이면 중단)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":8,"y":57},
          "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0},"overrides":[]},
          "targets":[
-          {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/ApplicationELB","metricName":"HealthyHostCount","statistic":"Minimum","dimensions":{"TargetGroup":"*","LoadBalancer":"app/k8s-prod-petclini-59f1343deb/5cd96345f4644456"},"matchExact":true,"period":"300","id":"","expression":"","label":"${PROP('Dim.TargetGroup')}"}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"label_replace(aws_applicationelb_healthy_host_count_minimum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"}, \"app\", \"$1\", \"dimension_TargetGroup\", \"targetgroup/k8s-prod-([^-]+)-.*\")","legendFormat":"{{app}}"}
          ]},
-        {"//":"### [네트워크 메트릭 / CloudWatch] 앱이 낸 오류와 ALB 가 낸 오류(정상 Pod 가 없을 때 등)",
-         "description":"[네트워크 메트릭 / CloudWatch] 앱이 낸 오류와 ALB 가 낸 오류(정상 Pod 가 없을 때 등)",
-         "id":23,"type":"timeseries","title":"ALB 5xx 오류 (0이 정상)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
+        {"//":"### [네트워크 메트릭 / YACE] 앱이 낸 오류와 ALB 가 낸 오류(정상 Pod 가 없을 때 등)",
+         "description":"[네트워크 메트릭 / YACE] 앱이 낸 오류와 ALB 가 낸 오류(정상 Pod 가 없을 때 등)",
+         "id":23,"type":"timeseries","title":"ALB 5xx 오류 (0이 정상)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":16,"y":57},
          "fieldConfig":{"defaults":{"unit":"short","min":0,"noValue":"0"},"overrides":[]},
          "targets":[
-          {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/ApplicationELB","metricName":"HTTPCode_Target_5XX_Count","statistic":"Sum","dimensions":{"LoadBalancer":"app/k8s-prod-petclini-59f1343deb/5cd96345f4644456"},"matchExact":true,"period":"300","id":"","expression":"","label":"앱이 낸 오류"},
-          {"refId":"B","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/ApplicationELB","metricName":"HTTPCode_ELB_5XX_Count","statistic":"Sum","dimensions":{"LoadBalancer":"app/k8s-prod-petclini-59f1343deb/5cd96345f4644456"},"matchExact":true,"period":"300","id":"","expression":"","label":"ALB 가 낸 오류"}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_applicationelb_httpcode_target_5_xx_count_sum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"})","legendFormat":"앱이 낸 오류"},
+          {"refId":"B","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_applicationelb_httpcode_elb_5_xx_count_sum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"})","legendFormat":"ALB 가 낸 오류"}
          ]},
 
         {"//":"#################### 묶음 6. 로그 (Loki, CloudWatch Logs) ####################",
