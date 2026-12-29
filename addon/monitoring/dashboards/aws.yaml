@@ -1,5 +1,5 @@
 # ============================================================
-# [이 파일이 하는 일] Grafana 의 "AWS 통합 모니터링" 대시보드
+# [이 파일이 하는 일] AWS Grafana 의 두 번째 화면 "2. AWS 전체 메트릭"
 # DR 상태, VPN, RDS, Pod, ALB 의 메트릭과 로그를 한 화면에서 보여준다
 # 제목 옆 화살표를 누르면 묶음별로 접고 펼 수 있다
 #
@@ -11,7 +11,8 @@
 # 묶음 6. 로그                 <- Loki, CloudWatch Logs
 # 묶음 7. 준비 중              <- Blackbox, Argo CD 메트릭을 켜면 표시된다
 #
-# 그래프의 가로 점선은 알람 기준이다. 알람 기준을 바꾸면 여기 숫자도 고친다
+# 그래프의 가로 점선은 주의 · 위험 기준이다. 빨강은 알람의 위험 기준과 같다
+# CPU · 디스크 · 연결 수는 절반(50%)부터 노랑이다 (화면에서 먼저 알아채기 위한 것이고, 알람은 70% 부터 보낸다)
 # 색: 초록 = 정상, 노랑 = 주의, 빨강 = 위험, 회색 = 아직 값이 없음
 #
 # JSON 안에는 주석(#)을 쓸 수 없어서 "description" 이 주석 역할을 한다
@@ -31,8 +32,8 @@ data:
   # 아래는 대시보드 설계도(JSON). JSON 안에는 주석을 쓸 수 없다
   aws.json: |
     {
-      "uid":"aws-all","title":"AWS 통합 모니터링","timezone":"browser","schemaVersion":39,"graphTooltip":1,"refresh":"5m","time":{"from":"now-6h","to":"now"},
-      "links":[{"title":"DR 화면으로 전환","type":"link","url":"/d/dr-flow","icon":"bolt","targetBlank":false,"keepTime":false}],
+      "uid":"aws-all","title":"2. AWS 전체 메트릭","timezone":"browser","schemaVersion":39,"graphTooltip":1,"refresh":"5m","time":{"from":"now-6h","to":"now"},
+      "links":[{"title": "1. AWS 핵심 화면", "type": "link", "url": "/d/aws-main", "icon": "bolt", "targetBlank": false, "keepTime": false}, {"title": "3. Azure 생존 · DR 진행 상황", "type": "link", "url": "/d/dr-flow", "icon": "cloud", "targetBlank": false, "keepTime": false}],
       "templating":{"list":[{"name":"namespace","label":"Pod namespace","type":"custom","query":"prod,argocd,monitoring","includeAll":true,"allValue":".+","current":{"text":"All","value":"$__all","selected":true},"options":[{"text":"All","value":"$__all","selected":true},{"text":"prod","value":"prod","selected":false},{"text":"argocd","value":"argocd","selected":false},{"text":"monitoring","value":"monitoring","selected":false}]}]},
       "panels":[
 
@@ -99,7 +100,7 @@ data:
          "description":"[노드 / Node Exporter] CPU 를 가장 많이 쓰는 노드의 사용률",
          "id":47,"type":"gauge","title":"노드 CPU","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":0,"y":5},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))))","legendFormat":""}
@@ -117,7 +118,7 @@ data:
          "description":"[RDS / YACE] DB 가 얼마나 바쁜지",
          "id":49,"type":"gauge","title":"RDS CPU","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":8,"y":5},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(aws_rds_cpuutilization_average{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"})","legendFormat":""}
@@ -126,7 +127,7 @@ data:
          "description":"[RDS / YACE] 전체 20GiB 중 사용한 비율. RDS 디스크 크기를 바꾸면 쿼리의 20 도 고친다",
          "id":50,"type":"gauge","title":"RDS 디스크","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":12,"y":5},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"100 * (1 - min(aws_rds_free_storage_space_minimum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"}) / (20 * 1024 * 1024 * 1024))","legendFormat":""}
@@ -135,7 +136,7 @@ data:
          "description":"[RDS / YACE] 최대 150개로 가정한 비율. 실제 max_connections 를 확인하면 쿼리의 150 을 고친다",
          "id":51,"type":"gauge","title":"DB 연결","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":16,"y":5},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"100 * max(aws_rds_database_connections_maximum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"}) / 150","legendFormat":""}
@@ -144,7 +145,7 @@ data:
          "description":"[PVC / Prometheus] 가장 많이 찬 디스크의 사용률",
          "id":35,"type":"gauge","title":"PVC (최대)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":20,"y":5},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(100 * (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes))","legendFormat":""}
@@ -183,16 +184,16 @@ data:
          "description":"[RDS 메트릭 / CloudWatch] Azure DB 보다 몇 초 늦은지. -1 이면 복제가 멈춘 것. 복제를 연결하기 전에는 비어 있다",
          "id":15,"type":"timeseries","title":"복제 지연 (30분 주의, 1시간 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
          "gridPos":{"h":7,"w":12,"x":0,"y":21},
-         "fieldConfig":{"defaults":{"unit":"s","min":0,"color":{"mode":"fixed","fixedColor":"#9887ef"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":1800},{"color":"#dc3c3d","value":3600}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"s","min":0,"color":{"mode":"thresholds"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"scheme","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":1800},{"color":"#dc3c3d","value":3600}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"ReplicaLag","statistic":"Maximum","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"ReplicaLag"}
          ]},
         {"//":"### [RDS 메트릭 / CloudWatch] DB 가 얼마나 바쁜지",
          "description":"[RDS 메트릭 / CloudWatch] DB 가 얼마나 바쁜지",
-         "id":10,"type":"timeseries","title":"CPU 사용률 (70% 주의, 80% 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
+         "id":10,"type":"timeseries","title":"CPU 사용률 (50% 주의, 80% 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
          "gridPos":{"h":7,"w":12,"x":12,"y":21},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"color":{"mode":"thresholds"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"scheme","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"CPUUtilization","statistic":"Average","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"CPUUtilization"}
@@ -201,16 +202,16 @@ data:
          "description":"[RDS 메트릭 / CloudWatch] 꽉 차면 DB 가 멈춤. 기준은 전체 20GiB 일 때의 30%, 20%",
          "id":13,"type":"timeseries","title":"남은 디스크 (6GiB 주의, 4GiB 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
          "gridPos":{"h":7,"w":12,"x":0,"y":28},
-         "fieldConfig":{"defaults":{"unit":"bytes","min":0,"color":{"mode":"fixed","fixedColor":"#00a888"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#dc3c3d","value":4294967296},{"color":"#fbb315","value":6442450944}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"bytes","min":0,"color":{"mode":"thresholds"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"scheme","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"#dc3c3d","value":null},{"color":"#fbb315","value":4294967296},{"color":"#0aac23","value":6442450944}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"FreeStorageSpace","statistic":"Average","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"FreeStorageSpace"}
          ]},
-        {"//":"### [RDS 메트릭 / CloudWatch] DB 에 몇 개가 연결됐는지. 최대 150개로 가정한 70%, 80%",
-         "description":"[RDS 메트릭 / CloudWatch] DB 에 몇 개가 연결됐는지. 최대 150개로 가정한 70%, 80%",
-         "id":14,"type":"timeseries","title":"DB 연결 수 (105개 주의, 120개 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
+        {"//":"### [RDS 메트릭 / CloudWatch] DB 에 몇 개가 연결됐는지. 최대 150개로 가정한 50%, 80%",
+         "description":"[RDS 메트릭 / CloudWatch] DB 에 몇 개가 연결됐는지. 최대 150개로 가정한 50%, 80%",
+         "id":14,"type":"timeseries","title":"DB 연결 수 (75개 주의, 120개 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
          "gridPos":{"h":7,"w":12,"x":12,"y":28},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"},"axisSoftMax":130},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":105},{"color":"#dc3c3d","value":120}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"color":{"mode":"thresholds"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"scheme","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"},"axisSoftMax":130},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":75},{"color":"#dc3c3d","value":120}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"DatabaseConnections","statistic":"Maximum","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"DatabaseConnections"}
@@ -260,9 +261,9 @@ data:
          ]},
         {"//":"### [PVC 메트릭 / Prometheus] 꽉 차면 메트릭과 로그를 저장하지 못한다",
          "description":"[PVC 메트릭 / Prometheus] 꽉 차면 메트릭과 로그를 저장하지 못한다",
-         "id":40,"type":"bargauge","title":"PVC 사용률 (70% 주의, 80% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "id":40,"type":"bargauge","title":"PVC 사용률 (50% 주의, 80% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":9,"w":6,"x":18,"y":45},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]},"noValue":"확인 불가"},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]},"noValue":"확인 불가"},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"orientation":"horizontal","displayMode":"gradient","valueMode":"color","showUnfilled":true,"namePlacement":"top","text":{"titleSize":13,"valueSize":20},"minVizHeight":16,"maxVizHeight":30,"sizing":"auto"},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"100 * (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)","legendFormat":"{{persistentvolumeclaim}}"}
