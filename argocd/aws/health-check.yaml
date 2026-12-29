@@ -1,0 +1,23 @@
+# Argo CD 설치 지시서: Azure · AWS 앱이 응답하는지 확인하는 Blackbox 를 EKS 에 설치한다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: health-check
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/doloop-cloud/k8s.git
+    targetRevision: main
+    path: addon/monitoring/health-check
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

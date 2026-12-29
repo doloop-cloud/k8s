@@ -1,0 +1,53 @@
+# 어디를 확인할지 적는다. 결과 이름은 probe_success 이고 site · app 라벨로 구분한다
+# Azure 앱 주소(20.214.123.67)는 AKS 의 앱 입구 공인 IP 다. 입구를 다시 만들어 주소가 바뀌면 여기 2곳을 고친다
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: dr-azure-web
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 것만 읽는다
+spec:
+  interval: 15s
+  scrapeTimeout: 10s
+  module: http_ok
+  prober: { url: "blackbox.monitoring.svc:9115" }
+  targets:
+    staticConfig:
+      static: ["http://20.214.123.67/"] # 첫 페이지 (web)
+      labels: { site: azure, app: web }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: dr-azure-was
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  interval: 15s
+  scrapeTimeout: 10s
+  module: http_api
+  prober: { url: "blackbox.monitoring.svc:9115" }
+  targets:
+    staticConfig:
+      static: ["http://20.214.123.67/api"] # was
+      labels: { site: azure, app: was }
+---
+# AWS was 는 평소에 0개라 실패가 정상이다. 대시보드에서는 "대기" 로 보여 준다
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: dr-aws-was
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  interval: 15s
+  scrapeTimeout: 10s
+  module: http_ok
+  prober: { url: "blackbox.monitoring.svc:9115" }
+  targets:
+    staticConfig:
+      static: ["http://was.prod.svc.cluster.local/actuator/health/readiness"]
+      labels: { site: aws, app: was }

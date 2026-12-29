@@ -1,0 +1,80 @@
+# ============================================================
+# [이 파일이 하는 일] 앱이 응답하는지 15초마다 직접 접속해서 확인한다
+# 흐름: Prometheus → Blackbox → Azure 앱 · AWS 앱 → 결과(1 = 정상, 0 = 실패)를 Prometheus 에 저장
+# Azure 가 통째로 멈춰도 알 수 있게 EKS 에서 실행한다
+# 결과는 DR 대시보드(addon/monitoring/dashboards/dr.yaml)가 보여 준다
+# ============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blackbox
+  namespace: monitoring
+data:
+  blackbox.yml: |
+    modules:
+      # 200 이면 정상 (첫 페이지, 헬스체크 주소)
+      http_ok:
+        prober: http
+        timeout: 5s
+        http:
+          valid_status_codes: [200]
+          preferred_ip_protocol: ip4
+      # 401 도 정상이다. /api 는 로그인이 필요해서, 401 은 was 가 살아서 대답했다는 뜻이다
+      # was 가 꺼지면 503 등이 나와서 실패가 된다
+      http_api:
+        prober: http
+        timeout: 5s
+        http:
+          valid_status_codes: [200, 401]
+          preferred_ip_protocol: ip4
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: blackbox }
+  template:
+    metadata:
+      labels: { app: blackbox }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: blackbox
+          image: quay.io/prometheus/blackbox-exporter:v0.30.0
+          args: ["--config.file=/config/blackbox.yml"]
+          ports:
+            - { name: http, containerPort: 9115 }
+          readinessProbe:
+            httpGet: { path: /-/healthy, port: http }
+          livenessProbe:
+            httpGet: { path: /-/healthy, port: http }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+      volumes:
+        - name: config
+          configMap: { name: blackbox }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox
+  namespace: monitoring
+spec:
+  selector: { app: blackbox }
+  ports:
+    - { name: http, port: 9115, targetPort: http }
