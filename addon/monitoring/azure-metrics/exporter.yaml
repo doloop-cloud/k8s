@@ -1,0 +1,139 @@
+# ============================================================
+# [이 파일이 하는 일] Azure Monitor 의 MySQL 메트릭을 Prometheus 로 옮긴다
+# 흐름: Azure Monitor → 이 수집기 → Prometheus(PVC 에 저장) → Grafana
+#
+# AWS 의 YACE 와 같은 역할이다. YACE 는 CloudWatch 만 읽을 수 있어서
+# Azure 는 azure-metrics-exporter 를 쓴다
+# ============================================================
+
+# ----- 1. 수집기 Pod -----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: azure-metrics-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: azure-metrics-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: azure-metrics-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: azure-metrics-exporter
+        azure.workload.identity/use: "true" # AKS 가 이 Pod 에 Azure 토큰을 넣어 준다
+    spec:
+      # Azure Monitor 읽기 권한이 이미 있는 Grafana 의 서비스 계정을 같이 쓴다 (infra core/azure 의 monitoring 모듈)
+      serviceAccountName: monitoring-grafana
+      # 같은 계정의 쿠버네티스 권한은 필요 없어서 그 토큰은 넣지 않는다
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000 # Azure 토큰 파일을 읽을 수 있게 한다
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exporter
+          image: docker.io/webdevops/azure-metrics-exporter:26.10.0
+          env:
+            - name: AZURE_AUTH
+              value: federation # 비밀번호 없이 워크로드 ID 로 로그인한다
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 100m, memory: 100Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+# ----- 2. Prometheus 가 접속할 주소 -----
+apiVersion: v1
+kind: Service
+metadata:
+  name: azure-metrics-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: azure-metrics-exporter
+spec:
+  selector:
+    app.kubernetes.io/name: azure-metrics-exporter
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# ----- 3. Prometheus 에게 어떤 메트릭을 언제 가져올지 알려 준다 -----
+# Prometheus 에는 azure_mysql{metric="cpu_percent", aggregation="average"} 같은 이름으로 저장된다
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: azure-metrics-exporter
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 것만 수집한다
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: azure-metrics-exporter
+  endpoints:
+    # ① CPU, 메모리, 디스크, 연결 수: 1분 단위 값 중 가장 최근 값
+    - port: http
+      path: /probe/metrics/resource
+      interval: 1m
+      scrapeTimeout: 30s
+      params:
+        name: [azure_mysql]
+        subscription: ["11da5355-4123-4a28-81fe-903e0d3fa673"]
+        target: &mysql
+          - /subscriptions/11da5355-4123-4a28-81fe-903e0d3fa673/resourceGroups/doloop-dr-rg-core/providers/Microsoft.DBforMySQL/flexibleServers/doloop-dr-mysql-main
+        metric: [cpu_percent, memory_percent, storage_percent, active_connections]
+        aggregation: [average, maximum]
+        interval: [PT1M]
+        timespan: [PT10M]
+      # 쓰지 않는 긴 라벨은 저장하지 않는다
+      metricRelabelings: &drop-labels
+        - action: labeldrop
+          regex: resourceID|subscriptionID|subscriptionName|interval|timespan|owner|tag_owner
+    # ② CPU 크레딧: Azure 가 15분마다 값을 준다
+    - port: http
+      path: /probe/metrics/resource
+      interval: 1m
+      scrapeTimeout: 30s
+      params:
+        name: [azure_mysql]
+        subscription: ["11da5355-4123-4a28-81fe-903e0d3fa673"]
+        target: *mysql
+        metric: [cpu_credits_remaining]
+        aggregation: [average]
+        interval: [PT15M]
+        timespan: [PT1H]
+      metricRelabelings: *drop-labels
+    # ③ 쿼리 수, 느린 쿼리, 실패한 연결: 최근 5분 합계
+    - port: http
+      path: /probe/metrics/resource
+      interval: 1m
+      scrapeTimeout: 30s
+      params:
+        name: [azure_mysql]
+        subscription: ["11da5355-4123-4a28-81fe-903e0d3fa673"]
+        target: *mysql
+        metric: [Queries, Slow_queries, aborted_connections]
+        aggregation: [total]
+        interval: [PT5M]
+        timespan: [PT5M]
+      metricRelabelings: *drop-labels

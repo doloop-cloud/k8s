@@ -98,6 +98,13 @@ grafana:
       jsonData:
         authType: default # 아래 env 의 IAM 역할로 로그인한다
         defaultRegion: ap-northeast-2
+    # Loki: Pod 로그
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      editable: false
+      url: http://loki:3100 # AKS 안의 Loki 주소
   # Grafana 가 AWS 에 로그인할 때 쓰는 역할과 토큰 위치 (infra core/azure 의 monitoring 모듈이 만든다)
   env:
     AWS_ROLE_ARN: arn:aws:iam::369992801287:role/doloop-dr-iamrole-grafana-aks

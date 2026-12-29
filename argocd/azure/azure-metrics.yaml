@@ -1,0 +1,24 @@
+# Argo CD 설치 지시서: AKS 에 Azure Monitor 수집기를 설치한다 (AWS 의 yace 와 같은 역할)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: azure-metrics
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/doloop-cloud/k8s.git
+    targetRevision: main
+    path: addon/monitoring/azure-metrics
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
