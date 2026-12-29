@@ -1,5 +1,5 @@
 # ============================================================
-# [이 파일이 하는 일] Grafana 의 "DR 진행 상황" 대시보드
+# [이 파일이 하는 일] AWS Grafana 의 세 번째 화면 "3. Azure 생존 · DR 진행 상황"
 # AWS(DR) 가 어디까지 넘겨받았는지 순서대로 보여 준다
 # Azure(메인) 는 살았는지 죽었는지만 확인한다. 자세한 Azure 값은 Azure Grafana 에서 본다
 #
@@ -22,7 +22,7 @@ data:
   dr.json: |
     {
       "uid": "dr-flow",
-      "title": "DR 진행 상황",
+      "title": "3. Azure 생존 · DR 진행 상황",
       "timezone": "browser",
       "schemaVersion": 39,
       "graphTooltip": 1,
@@ -33,7 +33,15 @@ data:
       },
       "links": [
         {
-          "title": "평상시 화면으로",
+          "title": "1. AWS 핵심 화면",
+          "type": "link",
+          "url": "/d/aws-main",
+          "icon": "bolt",
+          "targetBlank": false,
+          "keepTime": false
+        },
+        {
+          "title": "2. AWS 전체 메트릭",
           "type": "link",
           "url": "/d/aws-all",
           "icon": "dashboard",
@@ -68,8 +76,10 @@ data:
 
         {"id": 40, "type": "row", "title": "자세히 보기", "collapsed": false, "gridPos": {"x": 0, "y": 18, "w": 24, "h": 1}, "panels": []},
 
-        {"id": 41, "type": "timeseries", "title": "RDS 복제 지연 (30분 주의, 1시간 위험)", "description": "장애 직전의 값이 잃을 수 있는 데이터의 시간이다. -1 은 복제 멈춤", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 0, "y": 19, "w": 12, "h": 8}, "targets": [{"refId": "A", "expr": "max(aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"})", "legendFormat": "복제 지연"}], "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": false}, "tooltip": {"mode": "multi"}}, "fieldConfig": {"defaults": {"unit": "s", "noValue": "값 없음", "custom": {"lineWidth": 2, "fillOpacity": 15, "thresholdsStyle": {"mode": "dashed"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "#0aac23", "value": null}, {"color": "#fbb315", "value": 1800}, {"color": "#dc3c3d", "value": 3600}]}}, "overrides": []}},
+        {"id": 41, "type": "timeseries", "title": "Azure 응답 시간 (1초 주의, 3초 위험)", "description": "EKS 에서 Azure 앱에 접속하는 데 걸린 시간. 멈추기 전에 먼저 느려질 수 있다", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 0, "y": 19, "w": 8, "h": 8}, "targets": [{"refId": "A", "expr": "max(probe_duration_seconds{site=\"azure\"})", "legendFormat": "응답 시간"}], "options": {"legend": {"showLegend": false, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}, "fieldConfig": {"defaults": {"unit": "s", "noValue": "값 없음", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "#0aac23", "value": null}, {"color": "#fbb315", "value": 1}, {"color": "#dc3c3d", "value": 3}]}, "custom": {"lineWidth": 2, "fillOpacity": 30, "gradientMode": "scheme", "showPoints": "never", "spanNulls": false, "axisSoftMin": 0, "thresholdsStyle": {"mode": "dashed"}, "axisSoftMax": 3.3}}, "overrides": []}},
 
-        {"id": 42, "type": "timeseries", "title": "LB 5xx 오류 (5분)", "description": "was 가 꺼진 평소에는 /api 요청이 오류로 잡힐 수 있다. 전환한 뒤에 본다", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 12, "y": 19, "w": 12, "h": 8}, "targets": [{"refId": "A", "expr": "sum({__name__=~\"aws_applicationelb_httpcode_(target|elb)_5_xx_count_sum\",dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"} >= 0)", "legendFormat": "5xx 오류"}], "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": false}, "tooltip": {"mode": "multi"}}, "fieldConfig": {"defaults": {"unit": "short", "noValue": "값 없음", "custom": {"lineWidth": 2, "fillOpacity": 15, "thresholdsStyle": {"mode": "dashed"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "#0aac23", "value": null}, {"color": "#fbb315", "value": 10}, {"color": "#dc3c3d", "value": 50}]}}, "overrides": []}}
+        {"id": 42, "type": "timeseries", "title": "RDS 복제 지연 (30분 주의, 1시간 위험)", "description": "장애 직전의 값이 잃을 수 있는 데이터의 시간이다. -1 은 복제 멈춤", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 8, "y": 19, "w": 8, "h": 8}, "targets": [{"refId": "A", "expr": "max(aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"})", "legendFormat": "복제 지연"}], "options": {"legend": {"showLegend": false, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}, "fieldConfig": {"defaults": {"unit": "s", "noValue": "값 없음", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "#0aac23", "value": null}, {"color": "#fbb315", "value": 1800}, {"color": "#dc3c3d", "value": 3600}]}, "custom": {"lineWidth": 2, "fillOpacity": 30, "gradientMode": "scheme", "showPoints": "never", "spanNulls": false, "axisSoftMin": 0, "thresholdsStyle": {"mode": "dashed"}, "axisSoftMax": 3900}}, "overrides": []}},
+
+        {"id": 43, "type": "timeseries", "title": "LB 5xx 오류 (5분, 10건 주의, 50건 위험)", "description": "was 가 꺼진 평소에는 /api 요청이 오류로 잡힐 수 있다. 전환한 뒤에 본다", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 16, "y": 19, "w": 8, "h": 8}, "targets": [{"refId": "A", "expr": "sum({__name__=~\"aws_applicationelb_httpcode_(target|elb)_5_xx_count_sum\",dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"} >= 0)", "legendFormat": "5xx 오류"}], "options": {"legend": {"showLegend": false, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}, "fieldConfig": {"defaults": {"unit": "short", "noValue": "값 없음", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "#0aac23", "value": null}, {"color": "#fbb315", "value": 10}, {"color": "#dc3c3d", "value": 50}]}, "custom": {"lineWidth": 2, "fillOpacity": 30, "gradientMode": "scheme", "showPoints": "never", "spanNulls": false, "axisSoftMin": 0, "thresholdsStyle": {"mode": "dashed"}, "axisSoftMax": 55}}, "overrides": []}}
       ]
     }
