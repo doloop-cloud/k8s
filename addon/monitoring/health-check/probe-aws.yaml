@@ -1,0 +1,17 @@
+# AWS was 는 평소에 0개라 실패가 정상이다. 대시보드에서는 "대기" 로 보여 준다
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: dr-aws-was
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  interval: 15s
+  scrapeTimeout: 10s
+  module: http_ok
+  prober: { url: "blackbox.monitoring.svc:9115" }
+  targets:
+    staticConfig:
+      static: ["http://was.prod.svc.cluster.local/actuator/health/readiness"]
+      labels: { site: aws, app: was }
