@@ -1,6 +1,6 @@
 # ============================================================
-# [이 파일이 하는 일] AWS CloudWatch 의 DR 지표를 AKS 의 Prometheus 로 가져온다
-# 흐름: CloudWatch → YACE → Prometheus → Azure Grafana 의 "DR 진행 상황" 화면
+# [이 파일이 하는 일] AWS CloudWatch 의 RDS, LB 지표를 AKS 의 Prometheus 로 가져온다
+# 흐름: CloudWatch → YACE → Prometheus → Azure Grafana 의 "3. AWS (RDS, LB)" 화면
 # EKS 의 YACE(values-yace.yaml)와 메트릭 이름이 같다. 여기서는 DR 화면에 필요한 것만 가져온다
 # ============================================================
 apiVersion: v1
@@ -14,7 +14,7 @@ data:
     sts-region: ap-northeast-2
     discovery:
       jobs:
-        # RDS: 복제 지연, 연결 수
+        # RDS: 복제 지연, 연결 수, CPU, CPU 크레딧, 남은 디스크, 남은 메모리
         - type: AWS/RDS
           dimensionNameRequirements: [DBInstanceIdentifier]
           regions: [ap-northeast-2]
@@ -25,18 +25,14 @@ data:
               statistics: [Maximum]
             - name: DatabaseConnections
               statistics: [Maximum]
-        # VPN: 켜진 터널
-        - type: AWS/VPN
-          searchTags: # 같은 계정의 다른 프로젝트 VPN 은 제외한다
-            - { key: Organization, value: ^doloop$ }
-            - { key: Project, value: ^dr$ }
-          dimensionNameRequirements: [VpnId]
-          regions: [ap-northeast-2]
-          period: 300
-          length: 300
-          metrics:
-            - name: TunnelState
+            - name: CPUUtilization
               statistics: [Average]
+            - name: CPUCreditBalance
+              statistics: [Average]
+            - name: FreeableMemory
+              statistics: [Minimum]
+            - name: FreeStorageSpace
+              statistics: [Minimum]
         # ALB: 정상 Pod 수 (web, was 그룹별)
         - type: AWS/ApplicationELB
           dimensionNameRequirements: [TargetGroup, LoadBalancer]
@@ -69,6 +65,8 @@ spec:
   template:
     metadata:
       labels: { app.kubernetes.io/name: yace }
+      annotations:
+        config-version: "2" # 위 ConfigMap 을 고치면 숫자를 올린다. 그래야 Pod 가 새 설정으로 다시 뜬다
     spec:
       # CloudWatch 읽기 권한이 이미 있는 Grafana 의 서비스 계정을 같이 쓴다 (infra core/azure 의 monitoring 모듈)
       serviceAccountName: monitoring-grafana
