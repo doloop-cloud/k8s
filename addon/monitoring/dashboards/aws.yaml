@@ -32,6 +32,7 @@ data:
   aws.json: |
     {
       "uid":"aws-all","title":"AWS 통합 모니터링","timezone":"browser","schemaVersion":39,"graphTooltip":1,"refresh":"5m","time":{"from":"now-6h","to":"now"},
+      "links":[{"title":"DR 화면으로 전환","type":"link","url":"/d/dr-flow","icon":"bolt","targetBlank":false,"keepTime":false}],
       "templating":{"list":[{"name":"namespace","label":"Pod namespace","type":"custom","query":"prod,argocd,monitoring","includeAll":true,"allValue":".+","current":{"text":"All","value":"$__all","selected":true},"options":[{"text":"All","value":"$__all","selected":true},{"text":"prod","value":"prod","selected":false},{"text":"argocd","value":"argocd","selected":false},{"text":"monitoring","value":"monitoring","selected":false}]}]},
       "panels":[
 
