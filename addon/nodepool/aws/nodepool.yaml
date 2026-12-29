@@ -1,5 +1,6 @@
-# EKS 노드 풀: 비용을 줄이려고 저렴한 T 시리즈(버스터블) 노드를 먼저 쓴다
-# EKS Auto Mode 의 기본 노드 풀(general-purpose)은 그대로 둔다. 이 풀이 가득 차거나 T 시리즈를 못 구하면 기본 풀이 받는다
+# EKS 노드 풀: 노드 교체 시간을 정하고(KST 일요일 03~05시), 정해 둔 인스턴스 중 가장 싼 조합을 쓴다
+# EKS Auto Mode 의 기본 노드 풀(general-purpose)은 그대로 둔다. 이 풀이 가득 차거나 인스턴스를 못 구하면 기본 풀이 받는다
+# 이름은 burstable 이지만 T 시리즈만 쓰지 않는다. 이름을 바꾸면 풀이 새로 만들어져 노드가 한 번 교체되어 그대로 둔다
 apiVersion: karpenter.sh/v1
 kind: NodePool
 metadata:
@@ -24,10 +25,12 @@ spec:
       # 어떤 노드를 만들지
       # Auto Mode 는 Linux 만 지원해서 kubernetes.io/os 조건은 쓰지 않는다
       requirements:
-        # vCPU 2개 · 메모리 4GiB (지금 노드 c5a.large 와 메모리가 같다. 평시 실사용 약 2.1GiB)
+        # 이 중에서 Karpenter 가 파드를 다 담는 가장 싼 조합을 고른다
+        # t3a.medium 만 쓰면 노드당 파드가 15개까지라(Auto Mode 기준, 확인 12/29) 관리용 파드 19개가 한 대에 안 들어가 2대가 뜬다
+        # 평시 실사용: CPU 약 0.2 · 메모리 약 2.1GiB · 파드 19개 (DaemonSet 제외)
         - key: node.kubernetes.io/instance-type
           operator: In
-          values: ["t3a.medium"]
+          values: ["t3a.medium", "t3a.large", "c5a.large", "c6a.large", "m5a.large", "m6a.large"]
         - key: kubernetes.io/arch
           operator: In
           values: ["amd64"]
