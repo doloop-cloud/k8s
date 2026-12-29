@@ -1,0 +1,23 @@
+# Argo CD 설치 지시서: AWS 의 DR 지표(복제, VPN, ALB)를 가져오는 YACE 를 AKS 에 설치한다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: yace
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/doloop-cloud/k8s.git
+    targetRevision: main
+    path: addon/monitoring/yace-azure
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

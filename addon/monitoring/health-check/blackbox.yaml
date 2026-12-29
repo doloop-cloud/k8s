@@ -1,8 +1,8 @@
 # ============================================================
 # [이 파일이 하는 일] 앱이 응답하는지 15초마다 직접 접속해서 확인한다
 # 흐름: Prometheus → Blackbox → Azure 앱 · AWS 앱 → 결과(1 = 정상, 0 = 실패)를 Prometheus 에 저장
-# Azure 가 통째로 멈춰도 알 수 있게 EKS 에서 실행한다
-# 결과는 DR 대시보드(addon/monitoring/dashboards/dr.yaml)가 보여 준다
+# Azure 가 통째로 멈춰도 알 수 있게 EKS 에서 실행하고, Azure Grafana 화면용으로 AKS 에서도 실행한다
+# 결과는 DR 대시보드(dashboards/dr.yaml, dashboards-azure/dr.yaml)가 보여 준다
 # ============================================================
 apiVersion: v1
 kind: ConfigMap
@@ -57,8 +57,8 @@ spec:
           livenessProbe:
             httpGet: { path: /-/healthy, port: http }
           resources:
-            requests: { cpu: 20m, memory: 32Mi }
-            limits: { memory: 64Mi }
+            requests: { cpu: 100m, memory: 100Mi } # AKS Automatic 의 최솟값
+            limits: { memory: 128Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
