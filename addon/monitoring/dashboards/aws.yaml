@@ -3,7 +3,7 @@
 # DR 상태, VPN, RDS, Pod, ALB 의 메트릭과 로그를 한 화면에서 보여준다
 # 제목 옆 화살표를 누르면 묶음별로 접고 펼 수 있다
 #
-# 묶음 1. DR 상태 (OK / FAIL)  <- Prometheus, YACE
+# 묶음 1. DR 상태             <- Prometheus, YACE (윗줄: 상태, 아랫줄: 사용률)
 # 묶음 2. VPN 메트릭           <- YACE
 # 묶음 3. RDS 메트릭           <- CloudWatch
 # 묶음 4. Pod · PVC 메트릭     <- Prometheus
@@ -11,7 +11,8 @@
 # 묶음 6. 로그                 <- Loki, CloudWatch Logs
 # 묶음 7. 준비 중              <- Blackbox, Argo CD 메트릭을 켜면 표시된다
 #
-# 그래프의 가로선은 알람 기준이다. 알람 기준을 바꾸면 여기 숫자도 고친다
+# 그래프의 가로 점선은 알람 기준이다. 알람 기준을 바꾸면 여기 숫자도 고친다
+# 색: 초록 = 정상, 노랑 = 주의, 빨강 = 위험, 회색 = 아직 값이 없음
 #
 # JSON 안에는 주석(#)을 쓸 수 없어서 "description" 이 주석 역할을 한다
 # Grafana 화면에서는 그래프 제목 옆 i 표시에 마우스를 올리면 보인다
@@ -30,11 +31,11 @@ data:
   # 아래는 대시보드 설계도(JSON). JSON 안에는 주석을 쓸 수 없다
   aws.json: |
     {
-      "uid":"aws-all","title":"AWS 통합 모니터링","timezone":"browser","schemaVersion":39,"refresh":"5m","time":{"from":"now-6h","to":"now"},
+      "uid":"aws-all","title":"AWS 통합 모니터링","timezone":"browser","schemaVersion":39,"graphTooltip":1,"refresh":"5m","time":{"from":"now-6h","to":"now"},
       "templating":{"list":[{"name":"namespace","label":"Pod namespace","type":"custom","query":"prod,argocd,monitoring","includeAll":true,"allValue":".+","current":{"text":"All","value":"$__all","selected":true},"options":[{"text":"All","value":"$__all","selected":true},{"text":"prod","value":"prod","selected":false},{"text":"argocd","value":"argocd","selected":false},{"text":"monitoring","value":"monitoring","selected":false}]}]},
       "panels":[
 
-        {"//":"#################### 묶음 1. DR 상태 (한눈에 보기) ####################",
+        {"//":"#################### 묶음 1. DR 상태 (한눈에 보기: 윗줄은 상태, 아랫줄은 사용률) ####################",
          "id":30,"type":"row","title":"DR 상태",
          "collapsed":false,
          "gridPos":{"h":1,"w":24,"x":0,"y":0},
@@ -42,67 +43,132 @@ data:
         {"//":"### [노드 / Prometheus] 모든 노드가 정상(Ready)이면 OK",
          "description":"[노드 / Prometheus] 모든 노드가 정상(Ready)이면 OK",
          "id":31,"type":"stat","title":"노드","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":4,"w":5,"x":0,"y":1},
-         "fieldConfig":{"defaults":{"noValue":"확인 불가","mappings":[{"type":"value","options":{"1":{"text":"OK","color":"green","index":0},"0":{"text":"FAIL","color":"red","index":1}}}],"thresholds":{"mode":"absolute","steps":[{"color":"text","value":null}]}},"overrides":[]},
-         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
+         "gridPos":{"h":4,"w":4,"x":0,"y":1},
+         "fieldConfig":{"defaults":{"noValue":"확인 불가","mappings":[{"type":"value","options":{"1":{"text":"OK","color":"#0aac23","index":0},"0":{"text":"FAIL","color":"#dc3c3d","index":1}}}],"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"value"},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"min(kube_node_status_condition{condition=\"Ready\", status=\"true\"})","legendFormat":""}
          ]},
         {"//":"### [Pod / Prometheus] prod 앱이 필요한 개수만큼 떴으면 OK. 0개로 꺼 둔 앱은 세지 않는다. 전부 꺼 두면 대기",
          "description":"[Pod / Prometheus] prod 앱이 필요한 개수만큼 떴으면 OK. 0개로 꺼 둔 앱은 세지 않는다. 전부 꺼 두면 대기",
          "id":32,"type":"stat","title":"앱 Pod","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":4,"w":5,"x":5,"y":1},
-         "fieldConfig":{"defaults":{"noValue":"확인 불가","mappings":[{"type":"range","options":{"from":1,"to":1000,"result":{"text":"OK","color":"green","index":0}}},{"type":"range","options":{"from":0,"to":0.9999,"result":{"text":"FAIL","color":"red","index":1}}},{"type":"special","options":{"match":"nan","result":{"text":"대기","color":"text","index":9}}}],"thresholds":{"mode":"absolute","steps":[{"color":"text","value":null}]}},"overrides":[]},
-         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
+         "gridPos":{"h":4,"w":4,"x":4,"y":1},
+         "fieldConfig":{"defaults":{"noValue":"확인 불가","mappings":[{"type":"range","options":{"from":1,"to":1000,"result":{"text":"OK","color":"#0aac23","index":0}}},{"type":"range","options":{"from":0,"to":0.9999,"result":{"text":"FAIL","color":"#dc3c3d","index":1}}},{"type":"special","options":{"match":"nan","result":{"text":"대기","color":"#3d434d","index":9}}}],"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"value"},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"min(kube_deployment_status_replicas_available{namespace=\"prod\"} / kube_deployment_spec_replicas{namespace=\"prod\"})","legendFormat":""}
          ]},
         {"//":"### [VPN / YACE] 4개면 정상, 2~3개면 일부 끊김, 0개면 복제 중단",
          "description":"[VPN / YACE] 4개면 정상, 2~3개면 일부 끊김, 0개면 복제 중단",
-         "id":33,"type":"stat","title":"켜진 VPN 터널 (전체 4개)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":4,"w":5,"x":10,"y":1},
-         "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"mappings":[{"type":"special","options":{"match":"nan","result":{"text":"수집 전","color":"text","index":9}}}],"thresholds":{"mode":"absolute","steps":[{"color":"text","value":null},{"color":"red","value":0},{"color":"yellow","value":1.5},{"color":"green","value":3.5}]}},"overrides":[]},
-         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
+         "id":33,"type":"stat","title":"VPN 터널 (4개 정상)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":4,"w":4,"x":8,"y":1},
+         "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"mappings":[{"type":"special","options":{"match":"nan","result":{"text":"수집 전","color":"#3d434d","index":9}}}],"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#dc3c3d","value":0},{"color":"#fbb315","value":1.5},{"color":"#0aac23","value":3.5}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"area","justifyMode":"center","textMode":"value"},
          "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"sum(aws_vpn_tunnel_state_average) * 2","legendFormat":""}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_vpn_tunnel_state_average) * 2","legendFormat":""}
          ]},
         {"//":"### [RDS / YACE] 지금 전환하면 잃을 수 있는 데이터(시간). 30분부터 주의, 1시간부터 위험",
          "description":"[RDS / YACE] 지금 전환하면 잃을 수 있는 데이터(시간). 30분부터 주의, 1시간부터 위험",
          "id":34,"type":"stat","title":"복제 지연","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":4,"w":5,"x":15,"y":1},
-         "fieldConfig":{"defaults":{"noValue":"복제 전","unit":"s","mappings":[{"type":"value","options":{"-1":{"text":"복제 멈춤","color":"red","index":0}}},{"type":"special","options":{"match":"nan","result":{"text":"복제 전","color":"text","index":9}}}],"thresholds":{"mode":"absolute","steps":[{"color":"text","value":null},{"color":"green","value":0},{"color":"yellow","value":1800},{"color":"red","value":3600}]}},"overrides":[]},
-         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
+         "gridPos":{"h":4,"w":4,"x":12,"y":1},
+         "fieldConfig":{"defaults":{"noValue":"복제 전","unit":"s","mappings":[{"type":"value","options":{"-1":{"text":"복제 멈춤","color":"#dc3c3d","index":0}}},{"type":"special","options":{"match":"nan","result":{"text":"복제 전","color":"#3d434d","index":9}}}],"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#0aac23","value":0},{"color":"#fbb315","value":1800},{"color":"#dc3c3d","value":3600}]},"decimals":0},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"area","justifyMode":"center","textMode":"value"},
          "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"max(aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"})","legendFormat":""}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(aws_rds_replica_lag_maximum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"})","legendFormat":""}
+         ]},
+        {"//":"### [ALB / YACE] 요청을 받을 준비가 된 Pod 수. 0개면 접속할 수 없다",
+         "description":"[ALB / YACE] 요청을 받을 준비가 된 Pod 수. 0개면 접속할 수 없다",
+         "id":45,"type":"stat","title":"ALB 정상 Pod","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":4,"w":4,"x":16,"y":1},
+         "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#dc3c3d","value":0},{"color":"#0aac23","value":1}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"area","justifyMode":"center","textMode":"value"},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_applicationelb_healthy_host_count_minimum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"} >= 0)","legendFormat":""}
+         ]},
+        {"//":"### [ALB / YACE] 앱과 ALB 가 낸 오류의 합. 10건부터 위험 색. was 가 0개일 때 /api 요청은 항상 오류로 잡힌다",
+         "description":"[ALB / YACE] 앱과 ALB 가 낸 오류의 합. 10건부터 위험 색. was 가 0개일 때 /api 요청은 항상 오류로 잡힌다",
+         "id":46,"type":"stat","title":"ALB 5xx 오류 (5분)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":4,"w":4,"x":20,"y":1},
+         "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#0aac23","value":0},{"color":"#fbb315","value":1},{"color":"#dc3c3d","value":10}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"area","justifyMode":"center","textMode":"value"},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum({__name__=~\"aws_applicationelb_httpcode_(target|elb)_5_xx_count_sum\", dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"} >= 0) or 0 * sum(aws_applicationelb_request_count_sum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"} >= 0)","legendFormat":""}
+         ]},
+        {"//":"### [노드 / Node Exporter] CPU 를 가장 많이 쓰는 노드의 사용률",
+         "description":"[노드 / Node Exporter] CPU 를 가장 많이 쓰는 노드의 사용률",
+         "id":47,"type":"gauge","title":"노드 CPU","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":6,"w":4,"x":0,"y":5},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))))","legendFormat":""}
+         ]},
+        {"//":"### [노드 / Node Exporter] 메모리를 가장 많이 쓰는 노드의 사용률",
+         "description":"[노드 / Node Exporter] 메모리를 가장 많이 쓰는 노드의 사용률",
+         "id":48,"type":"gauge","title":"노드 메모리","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":6,"w":4,"x":4,"y":5},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))","legendFormat":""}
+         ]},
+        {"//":"### [RDS / YACE] DB 가 얼마나 바쁜지",
+         "description":"[RDS / YACE] DB 가 얼마나 바쁜지",
+         "id":49,"type":"gauge","title":"RDS CPU","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":6,"w":4,"x":8,"y":5},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(aws_rds_cpuutilization_average{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"})","legendFormat":""}
+         ]},
+        {"//":"### [RDS / YACE] 전체 20GiB 중 사용한 비율. RDS 디스크 크기를 바꾸면 쿼리의 20 도 고친다",
+         "description":"[RDS / YACE] 전체 20GiB 중 사용한 비율. RDS 디스크 크기를 바꾸면 쿼리의 20 도 고친다",
+         "id":50,"type":"gauge","title":"RDS 디스크","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":6,"w":4,"x":12,"y":5},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"100 * (1 - min(aws_rds_free_storage_space_minimum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"}) / (20 * 1024 * 1024 * 1024))","legendFormat":""}
+         ]},
+        {"//":"### [RDS / YACE] 최대 150개로 가정한 비율. 실제 max_connections 를 확인하면 쿼리의 150 을 고친다",
+         "description":"[RDS / YACE] 최대 150개로 가정한 비율. 실제 max_connections 를 확인하면 쿼리의 150 을 고친다",
+         "id":51,"type":"gauge","title":"DB 연결","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":6,"w":4,"x":16,"y":5},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"100 * max(aws_rds_database_connections_maximum{dimension_DBInstanceIdentifier=\"doloop-dr-mysql-main\"}) / 150","legendFormat":""}
          ]},
         {"//":"### [PVC / Prometheus] 가장 많이 찬 디스크의 사용률",
          "description":"[PVC / Prometheus] 가장 많이 찬 디스크의 사용률",
-         "id":35,"type":"stat","title":"PVC 최대 사용률","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":4,"w":4,"x":20,"y":1},
-         "fieldConfig":{"defaults":{"noValue":"확인 불가","unit":"percent","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"yellow","value":70},{"color":"red","value":80}]}},"overrides":[]},
-         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
+         "id":35,"type":"gauge","title":"PVC (최대)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":6,"w":4,"x":20,"y":5},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"max(100 * (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes))","legendFormat":""}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max(100 * (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes))","legendFormat":""}
          ]},
 
         {"//":"#################### 묶음 2. VPN 메트릭 (YACE → Prometheus) ####################",
          "id":36,"type":"row","title":"VPN 메트릭 (YACE)",
          "collapsed":false,
-         "gridPos":{"h":1,"w":24,"x":0,"y":5},
+         "gridPos":{"h":1,"w":24,"x":0,"y":11},
          "panels":[]},
         {"//":"### [VPN 메트릭 / YACE] 언제 터널이 끊겼는지",
          "description":"[VPN 메트릭 / YACE] 언제 터널이 끊겼는지",
          "id":37,"type":"timeseries","title":"켜진 터널 수 (4가 정상)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":0,"y":6},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"max":4,"decimals":0,"custom":{"thresholdsStyle":{"mode":"line"}},"thresholds":{"mode":"absolute","steps":[{"color":"red","value":null},{"color":"yellow","value":1.5},{"color":"green","value":3.5}]}},"overrides":[]},
+         "gridPos":{"h":8,"w":8,"x":0,"y":12},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"max":4,"decimals":0,"color":{"mode":"fixed","fixedColor":"#00a888"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"stepAfter","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#dc3c3d","value":1.5},{"color":"#fbb315","value":3.5}]}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_vpn_tunnel_state_average) * 2","legendFormat":"켜진 터널"}
          ]},
         {"//":"### [VPN 메트릭 / YACE] Azure → AWS 로 데이터가 들어오는지. 새벽에는 적은 것이 정상",
          "description":"[VPN 메트릭 / YACE] Azure → AWS 로 데이터가 들어오는지. 새벽에는 적은 것이 정상",
          "id":38,"type":"timeseries","title":"VPN 으로 들어온 데이터 (5분 합계)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":12,"y":6},
-         "fieldConfig":{"defaults":{"unit":"bytes","min":0},"overrides":[]},
+         "gridPos":{"h":8,"w":16,"x":8,"y":12},
+         "fieldConfig":{"defaults":{"unit":"bytes","min":0,"color":{"mode":"palette-classic-by-name"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum by (dimension_VpnId) (aws_vpn_tunnel_data_in_sum)","legendFormat":"{{dimension_VpnId}}"}
          ]},
@@ -110,37 +176,41 @@ data:
         {"//":"#################### 묶음 3. RDS 메트릭 (CloudWatch) ####################",
          "id":9,"type":"row","title":"RDS 메트릭 (CloudWatch)",
          "collapsed":false,
-         "gridPos":{"h":1,"w":24,"x":0,"y":14},
+         "gridPos":{"h":1,"w":24,"x":0,"y":20},
          "panels":[]},
         {"//":"### [RDS 메트릭 / CloudWatch] Azure DB 보다 몇 초 늦은지. -1 이면 복제가 멈춘 것. 복제를 연결하기 전에는 비어 있다",
          "description":"[RDS 메트릭 / CloudWatch] Azure DB 보다 몇 초 늦은지. -1 이면 복제가 멈춘 것. 복제를 연결하기 전에는 비어 있다",
          "id":15,"type":"timeseries","title":"복제 지연 (30분 주의, 1시간 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
-         "gridPos":{"h":8,"w":12,"x":0,"y":15},
-         "fieldConfig":{"defaults":{"unit":"s","min":0,"custom":{"thresholdsStyle":{"mode":"line"}},"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"orange","value":1800},{"color":"red","value":3600}]}},"overrides":[]},
+         "gridPos":{"h":7,"w":12,"x":0,"y":21},
+         "fieldConfig":{"defaults":{"unit":"s","min":0,"color":{"mode":"fixed","fixedColor":"#9887ef"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":1800},{"color":"#dc3c3d","value":3600}]}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"ReplicaLag","statistic":"Maximum","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"ReplicaLag"}
          ]},
         {"//":"### [RDS 메트릭 / CloudWatch] DB 가 얼마나 바쁜지",
          "description":"[RDS 메트릭 / CloudWatch] DB 가 얼마나 바쁜지",
          "id":10,"type":"timeseries","title":"CPU 사용률 (70% 주의, 80% 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
-         "gridPos":{"h":8,"w":12,"x":12,"y":15},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"custom":{"thresholdsStyle":{"mode":"line"}},"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"orange","value":70},{"color":"red","value":80}]}},"overrides":[]},
+         "gridPos":{"h":7,"w":12,"x":12,"y":21},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"CPUUtilization","statistic":"Average","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"CPUUtilization"}
          ]},
         {"//":"### [RDS 메트릭 / CloudWatch] 꽉 차면 DB 가 멈춤. 기준은 전체 20GiB 일 때의 30%, 20%",
          "description":"[RDS 메트릭 / CloudWatch] 꽉 차면 DB 가 멈춤. 기준은 전체 20GiB 일 때의 30%, 20%",
          "id":13,"type":"timeseries","title":"남은 디스크 (6GiB 주의, 4GiB 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
-         "gridPos":{"h":8,"w":12,"x":0,"y":23},
-         "fieldConfig":{"defaults":{"unit":"bytes","min":0,"custom":{"thresholdsStyle":{"mode":"line"}},"thresholds":{"mode":"absolute","steps":[{"color":"red","value":null},{"color":"orange","value":4294967296},{"color":"green","value":6442450944}]}},"overrides":[]},
+         "gridPos":{"h":7,"w":12,"x":0,"y":28},
+         "fieldConfig":{"defaults":{"unit":"bytes","min":0,"color":{"mode":"fixed","fixedColor":"#00a888"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#dc3c3d","value":4294967296},{"color":"#fbb315","value":6442450944}]}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"FreeStorageSpace","statistic":"Average","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"FreeStorageSpace"}
          ]},
         {"//":"### [RDS 메트릭 / CloudWatch] DB 에 몇 개가 연결됐는지. 최대 150개로 가정한 70%, 80%",
          "description":"[RDS 메트릭 / CloudWatch] DB 에 몇 개가 연결됐는지. 최대 150개로 가정한 70%, 80%",
          "id":14,"type":"timeseries","title":"DB 연결 수 (105개 주의, 120개 위험)","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
-         "gridPos":{"h":8,"w":12,"x":12,"y":23},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"custom":{"thresholdsStyle":{"mode":"line"}},"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"orange","value":105},{"color":"red","value":120}]}},"overrides":[]},
+         "gridPos":{"h":7,"w":12,"x":12,"y":28},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"},"axisSoftMax":130},"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":105},{"color":"#dc3c3d","value":120}]}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"DatabaseConnections","statistic":"Maximum","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"DatabaseConnections"}
          ]},
@@ -148,84 +218,93 @@ data:
         {"//":"#################### 묶음 4. Pod · PVC 메트릭 (Prometheus) ####################",
          "id":1,"type":"row","title":"Pod · PVC 메트릭 (Prometheus)",
          "collapsed":false,
-         "gridPos":{"h":1,"w":24,"x":0,"y":31},
+         "gridPos":{"h":1,"w":24,"x":0,"y":35},
          "panels":[]},
-        {"//":"### [Pod 메트릭 / Prometheus] 필요한 개수에서 떠 있는 개수를 뺀 값. 일부러 0개로 둔 앱은 0 으로 나온다",
-         "description":"[Pod 메트릭 / Prometheus] 필요한 개수에서 떠 있는 개수를 뺀 값. 일부러 0개로 둔 앱은 0 으로 나온다",
-         "id":5,"type":"timeseries","title":"부족한 Pod 수 (0이 정상)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":0,"y":32},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0},"overrides":[]},
-         "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"kube_deployment_spec_replicas{namespace=~\"$namespace\"} - kube_deployment_status_replicas_available{namespace=~\"$namespace\"}","legendFormat":"{{namespace}} / {{deployment}}"}
-         ]},
-        {"//":"### [Pod 메트릭 / Prometheus] 죽었다가 다시 뜬 Pod 가 있는지",
-         "description":"[Pod 메트릭 / Prometheus] 죽었다가 다시 뜬 Pod 가 있는지",
-         "id":4,"type":"timeseries","title":"Pod 재시작 횟수 (최근 1시간, 0이 정상)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":12,"y":32},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0},"overrides":[]},
-         "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[1h]))","legendFormat":"{{pod}}"}
-         ]},
         {"//":"### [Pod 메트릭 / Prometheus] 어떤 Pod 가 CPU 를 많이 쓰는지",
          "description":"[Pod 메트릭 / Prometheus] 어떤 Pod 가 CPU 를 많이 쓰는지",
-         "id":2,"type":"timeseries","title":"Pod CPU 사용량 (1 = CPU 1개)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":0,"y":40},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":3},"overrides":[]},
+         "id":2,"type":"timeseries","title":"Pod CPU 상위 8개 (1 = CPU 1개)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":9,"w":12,"x":0,"y":36},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":3,"color":{"mode":"palette-classic"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":8,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[]},
+         "options":{"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["max","lastNotNull"],"sortBy":"Last *","sortDesc":true,"width":360},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[5m]))","legendFormat":"{{pod}}"}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[5m])) and on (pod) topk(8, sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[$__range] @ end())))","legendFormat":"{{pod}}"}
          ]},
         {"//":"### [Pod 메트릭 / Prometheus] 어떤 Pod 가 메모리를 많이 쓰는지",
          "description":"[Pod 메트릭 / Prometheus] 어떤 Pod 가 메모리를 많이 쓰는지",
-         "id":3,"type":"timeseries","title":"Pod 메모리 사용량","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":12,"y":40},
-         "fieldConfig":{"defaults":{"unit":"bytes","min":0},"overrides":[]},
+         "id":3,"type":"timeseries","title":"Pod 메모리 상위 8개","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":9,"w":12,"x":12,"y":36},
+         "fieldConfig":{"defaults":{"unit":"bytes","min":0,"color":{"mode":"palette-classic"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":8,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[]},
+         "options":{"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["max","lastNotNull"],"sortBy":"Last *","sortDesc":true,"width":360},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"})","legendFormat":"{{pod}}"}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"}) and on (pod) topk(8, sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"} @ end()))","legendFormat":"{{pod}}"}
          ]},
         {"//":"### [Pod 메트릭 / Prometheus] 100% 가 되면 Pod 가 강제 종료된다. 메모리 한도(limit)를 정하지 않은 Pod 는 나오지 않는다",
          "description":"[Pod 메트릭 / Prometheus] 100% 가 되면 Pod 가 강제 종료된다. 메모리 한도(limit)를 정하지 않은 Pod 는 나오지 않는다",
-         "id":39,"type":"timeseries","title":"Pod 메모리 한도 대비 사용률 (70% 주의, 80% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":0,"y":48},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"custom":{"thresholdsStyle":{"mode":"line"}},"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"orange","value":70},{"color":"red","value":80}]}},"overrides":[]},
+         "id":39,"type":"bargauge","title":"메모리 한도에 가까운 Pod 10개 (70% 주의, 80% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":9,"w":10,"x":0,"y":45},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"orientation":"horizontal","displayMode":"gradient","valueMode":"color","showUnfilled":true,"minVizHeight":12,"maxVizHeight":22,"namePlacement":"left","sizing":"auto"},
          "targets":[
-          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"100 * sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"} and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"memory\"}) / sum by (namespace, pod) (kube_pod_container_resource_limits{namespace=~\"$namespace\", resource=\"memory\"})","legendFormat":"{{pod}}"}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"sort_desc(topk(10, 100 * sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"} and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"memory\"}) / sum by (namespace, pod) (kube_pod_container_resource_limits{namespace=~\"$namespace\", resource=\"memory\"})))","legendFormat":"{{pod}}"}
+         ]},
+        {"//":"### [Pod 메트릭 / Prometheus] 죽었다가 다시 뜬 Pod 가 있는지. 표가 비어 있으면 정상",
+         "description":"[Pod 메트릭 / Prometheus] 죽었다가 다시 뜬 Pod 가 있는지. 표가 비어 있으면 정상",
+         "id":4,"type":"table","title":"재시작한 Pod (최근 1시간)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":9,"w":8,"x":10,"y":45},
+         "fieldConfig":{"defaults":{"noValue":"재시작 없음","custom":{"align":"auto"}},"overrides":[{"matcher":{"id":"byName","options":"횟수"},"properties":[{"id":"custom.width","value":80},{"id":"custom.cellOptions","value":{"type":"color-background","mode":"gradient"}},{"id":"thresholds","value":{"mode":"absolute","steps":[{"color":"#fbb315","value":null},{"color":"#dc3c3d","value":3}]}}]},{"matcher":{"id":"byName","options":"공간"},"properties":[{"id":"custom.width","value":110}]}]},
+         "options":{"showHeader":true,"cellHeight":"sm","sortBy":[{"displayName":"횟수","desc":true}]},
+         "transformations":[{"id":"organize","options":{"excludeByName":{"Time":true},"indexByName":{"namespace":0,"pod":1,"Value":2},"renameByName":{"namespace":"공간","pod":"Pod","Value":"횟수"}}}],
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"sum by (namespace, pod) (round(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[1h]))) > 0","legendFormat":"","format":"table"}
          ]},
         {"//":"### [PVC 메트릭 / Prometheus] 꽉 차면 메트릭과 로그를 저장하지 못한다",
          "description":"[PVC 메트릭 / Prometheus] 꽉 차면 메트릭과 로그를 저장하지 못한다",
          "id":40,"type":"bargauge","title":"PVC 사용률 (70% 주의, 80% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":12,"x":12,"y":48},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"orange","value":70},{"color":"red","value":80}]}},"overrides":[]},
-         "options":{"orientation":"horizontal","displayMode":"basic","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+         "gridPos":{"h":9,"w":6,"x":18,"y":45},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]},"noValue":"확인 불가"},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"orientation":"horizontal","displayMode":"gradient","valueMode":"color","showUnfilled":true,"namePlacement":"top","text":{"titleSize":13,"valueSize":20},"minVizHeight":16,"maxVizHeight":30,"sizing":"auto"},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"100 * (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)","legendFormat":"{{persistentvolumeclaim}}"}
+         ]},
+        {"//":"### [Pod 메트릭 / Prometheus] 필요한 개수에서 떠 있는 개수를 뺀 값. 일부러 0개로 둔 앱은 0 으로 나온다",
+         "description":"[Pod 메트릭 / Prometheus] 필요한 개수에서 떠 있는 개수를 뺀 값. 일부러 0개로 둔 앱은 0 으로 나온다",
+         "id":5,"type":"state-timeline","title":"앱 상태 기록 (초록: 정상, 빨강: Pod 부족)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":9,"w":24,"x":0,"y":54},
+         "fieldConfig":{"defaults":{"noValue":"확인 불가","color":{"mode":"thresholds"},"custom":{"fillOpacity":80,"lineWidth":0,"insertNulls":false},"mappings":[{"type":"range","options":{"from":-1000,"to":0,"result":{"text":"정상","color":"#0aac23","index":0}}},{"type":"range","options":{"from":1,"to":1000,"result":{"text":"부족","color":"#dc3c3d","index":1}}}],"thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#dc3c3d","value":1}]}},"overrides":[]},
+         "options":{"mergeValues":true,"showValue":"never","alignValue":"left","rowHeight":0.75,"legend":{"showLegend":false,"displayMode":"list","placement":"bottom"},"tooltip":{"mode":"single"}},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"kube_deployment_spec_replicas{namespace=~\"$namespace\"} - kube_deployment_status_replicas_available{namespace=~\"$namespace\"}","legendFormat":"{{namespace}} / {{deployment}}"}
          ]},
 
         {"//":"#################### 묶음 5. ALB 메트릭 (YACE, DR 전환 후 확인) ####################",
          "id":19,"type":"row","title":"ALB 메트릭 (YACE, DR 전환 후 확인)",
          "collapsed":false,
-         "gridPos":{"h":1,"w":24,"x":0,"y":56},
+         "gridPos":{"h":1,"w":24,"x":0,"y":63},
          "panels":[]},
         {"//":"### [네트워크 메트릭 / YACE] 사용자 요청이 얼마나 들어오는지",
          "description":"[네트워크 메트릭 / YACE] 사용자 요청이 얼마나 들어오는지",
          "id":20,"type":"timeseries","title":"ALB 요청 수 (5분 합계)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":8,"x":0,"y":57},
-         "fieldConfig":{"defaults":{"unit":"short","min":0},"overrides":[]},
+         "gridPos":{"h":8,"w":8,"x":0,"y":64},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0,"color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_applicationelb_request_count_sum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"})","legendFormat":"요청 수"}
          ]},
         {"//":"### [네트워크 메트릭 / YACE] 앱 Pod 가 요청받을 준비가 됐는지",
          "description":"[네트워크 메트릭 / YACE] 앱 Pod 가 요청받을 준비가 됐는지",
          "id":24,"type":"timeseries","title":"ALB 정상 Pod 수 (0이면 중단)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":8,"x":8,"y":57},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0},"overrides":[]},
+         "gridPos":{"h":8,"w":8,"x":8,"y":64},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0,"color":{"mode":"palette-classic"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"stepAfter","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[{"matcher":{"id":"byName","options":"web"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#338ced"}}]},{"matcher":{"id":"byName","options":"was"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#e76624"}}]}]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"label_replace(aws_applicationelb_healthy_host_count_minimum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"}, \"app\", \"$1\", \"dimension_TargetGroup\", \"targetgroup/k8s-prod-([^-]+)-.*\")","legendFormat":"{{app}}"}
          ]},
         {"//":"### [네트워크 메트릭 / YACE] 앱이 낸 오류와 ALB 가 낸 오류(정상 Pod 가 없을 때 등)",
          "description":"[네트워크 메트릭 / YACE] 앱이 낸 오류와 ALB 가 낸 오류(정상 Pod 가 없을 때 등)",
          "id":23,"type":"timeseries","title":"ALB 5xx 오류 (0이 정상)","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":8,"w":8,"x":16,"y":57},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"noValue":"0"},"overrides":[]},
+         "gridPos":{"h":8,"w":8,"x":16,"y":64},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"noValue":"0","decimals":0,"color":{"mode":"palette-classic"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[{"matcher":{"id":"byName","options":"앱이 낸 오류"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#e76624"}}]},{"matcher":{"id":"byName","options":"ALB 가 낸 오류"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#9887ef"}}]}]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_applicationelb_httpcode_target_5_xx_count_sum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"})","legendFormat":"앱이 낸 오류"},
           {"refId":"B","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(aws_applicationelb_httpcode_elb_5_xx_count_sum{dimension_LoadBalancer=~\"app/k8s-prod-petclini-.*\"})","legendFormat":"ALB 가 낸 오류"}
@@ -234,21 +313,22 @@ data:
         {"//":"#################### 묶음 6. 로그 (Loki, CloudWatch Logs) ####################",
          "id":6,"type":"row","title":"로그 (Pod: Loki, RDS: CloudWatch Logs)",
          "collapsed":false,
-         "gridPos":{"h":1,"w":24,"x":0,"y":65},
+         "gridPos":{"h":1,"w":24,"x":0,"y":72},
          "panels":[]},
         {"//":"### [Pod 로그 / Loki] error 글자가 들어간 로그가 몇 건인지",
          "description":"[Pod 로그 / Loki] error 글자가 들어간 로그가 몇 건인지",
          "id":7,"type":"timeseries","title":"Pod 에러 개수 ($namespace, 5분 합계)","datasource":{"type":"loki","uid":"loki"},
-         "gridPos":{"h":7,"w":24,"x":0,"y":66},
+         "gridPos":{"h":7,"w":24,"x":0,"y":73},
          "interval":"5m",
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"noValue":"0"},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"noValue":"0","decimals":0,"color":{"mode":"palette-classic"},"custom":{"drawStyle":"bars","lineWidth":0,"lineInterpolation":"smooth","fillOpacity":85,"gradientMode":"none","showPoints":"never","spanNulls":false,"stacking":{"mode":"normal","group":"A"}}},"overrides":[]},
+         "options":{"legend":{"displayMode":"table","placement":"right","showLegend":true,"calcs":["max","lastNotNull"],"sortBy":"Last *","sortDesc":true,"width":360},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"loki","uid":"loki"},"editorMode":"code","queryType":"range","expr":"sum by (pod) (count_over_time({namespace=~\"$namespace\"} |~ \"(?i)error\" [5m]))","legendFormat":"{{pod}}"}
          ]},
         {"//":"### [Pod 로그 / Loki] Pod 가 남긴 로그 내용",
          "description":"[Pod 로그 / Loki] Pod 가 남긴 로그 내용",
          "id":8,"type":"logs","title":"Pod 로그 ($namespace)","datasource":{"type":"loki","uid":"loki"},
-         "gridPos":{"h":12,"w":24,"x":0,"y":73},
+         "gridPos":{"h":12,"w":14,"x":0,"y":80},
          "options":{"showTime":true,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none"},
          "targets":[
           {"refId":"A","datasource":{"type":"loki","uid":"loki"},"editorMode":"code","queryType":"range","maxLines":200,"expr":"{namespace=~\"$namespace\"}"}
@@ -256,7 +336,7 @@ data:
         {"//":"### [RDS 로그 / CloudWatch Logs] DB 오류 기록",
          "description":"[RDS 로그 / CloudWatch Logs] DB 오류 기록",
          "id":17,"type":"logs","title":"RDS 에러 로그","datasource":{"type":"cloudwatch","uid":"cloudwatch"},
-         "gridPos":{"h":10,"w":24,"x":0,"y":85},
+         "gridPos":{"h":12,"w":10,"x":14,"y":80},
          "options":{"showTime":true,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none"},
          "targets":[
           {"refId":"A","id":"","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Logs","queryLanguage":"CWLI","region":"ap-northeast-2","logGroups":[{"arn":"arn:aws:logs:ap-northeast-2:369992801287:log-group:/aws/rds/instance/doloop-dr-mysql-main/error:*","name":"/aws/rds/instance/doloop-dr-mysql-main/error"}],"expression":"fields @timestamp, @message | sort @timestamp desc | limit 100"}
@@ -265,13 +345,13 @@ data:
         {"//":"#################### 묶음 7. 준비 중 (수집을 시작하면 자동으로 표시) ####################",
          "id":41,"type":"row","title":"준비 중: Azure 접속 검사, Argo CD (수집을 시작하면 표시)",
          "collapsed":true,
-         "gridPos":{"h":1,"w":24,"x":0,"y":95},
+         "gridPos":{"h":1,"w":24,"x":0,"y":92},
          "panels":[
           {"//":"### [Azure 확인 / Blackbox] Blackbox Exporter 를 설치하면 검사 대상별로 나온다",
            "description":"[Azure 확인 / Blackbox] Blackbox Exporter 를 설치하면 검사 대상별로 나온다",
            "id":42,"type":"stat","title":"Azure 접속 검사 (DNS, 직접, 도메인, Route 53)","datasource":{"type":"prometheus","uid":"prometheus"},
-           "gridPos":{"h":5,"w":12,"x":0,"y":96},
-           "fieldConfig":{"defaults":{"noValue":"설치 전","mappings":[{"type":"value","options":{"1":{"text":"OK","color":"green","index":0},"0":{"text":"FAIL","color":"red","index":1}}}],"thresholds":{"mode":"absolute","steps":[{"color":"text","value":null}]}},"overrides":[]},
+           "gridPos":{"h":5,"w":12,"x":0,"y":93},
+           "fieldConfig":{"defaults":{"noValue":"설치 전","mappings":[{"type":"value","options":{"1":{"text":"OK","color":"#0aac23","index":0},"0":{"text":"FAIL","color":"#dc3c3d","index":1}}}],"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null}]}},"overrides":[]},
            "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
            "targets":[
             {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"probe_success","legendFormat":"{{target}}"}
@@ -279,8 +359,8 @@ data:
           {"//":"### [Azure 확인 / Blackbox] 200 이면 정상, 500 이면 앱 오류, 502~504 면 앱에 닿기 전 오류. 0 이면 접속 실패",
            "description":"[Azure 확인 / Blackbox] 200 이면 정상, 500 이면 앱 오류, 502~504 면 앱에 닿기 전 오류. 0 이면 접속 실패",
            "id":43,"type":"stat","title":"Azure HTTP 상태 코드","datasource":{"type":"prometheus","uid":"prometheus"},
-           "gridPos":{"h":5,"w":6,"x":12,"y":96},
-           "fieldConfig":{"defaults":{"noValue":"설치 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"text","value":null},{"color":"red","value":0},{"color":"green","value":200},{"color":"red","value":400}]}},"overrides":[]},
+           "gridPos":{"h":5,"w":6,"x":12,"y":93},
+           "fieldConfig":{"defaults":{"noValue":"설치 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#dc3c3d","value":0},{"color":"#0aac23","value":200},{"color":"#dc3c3d","value":400}]}},"overrides":[]},
            "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
            "targets":[
             {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"probe_http_status_code","legendFormat":"{{target}}"}
@@ -288,8 +368,8 @@ data:
           {"//":"### [Argo CD / Prometheus] Synced · Healthy 가 아닌 앱의 수. Argo CD 메트릭을 켜면 나온다",
            "description":"[Argo CD / Prometheus] Synced · Healthy 가 아닌 앱의 수. Argo CD 메트릭을 켜면 나온다",
            "id":44,"type":"stat","title":"배포가 비정상인 앱 수 (0이 정상)","datasource":{"type":"prometheus","uid":"prometheus"},
-           "gridPos":{"h":5,"w":6,"x":18,"y":96},
-           "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"text","value":null},{"color":"green","value":0},{"color":"red","value":1}]}},"overrides":[]},
+           "gridPos":{"h":5,"w":6,"x":18,"y":93},
+           "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#0aac23","value":0},{"color":"#dc3c3d","value":1}]}},"overrides":[]},
            "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"auto"},
            "targets":[
             {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"count(argocd_app_info) - (count(argocd_app_info{sync_status=\"Synced\", health_status=~\"Healthy|Suspended\"}) or vector(0))","legendFormat":""}
