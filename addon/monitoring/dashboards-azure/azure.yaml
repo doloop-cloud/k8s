@@ -41,6 +41,7 @@ data:
             "overrides": []
           }
         },
+
         {
           "id": 2,
           "type": "stat",
@@ -60,6 +61,31 @@ data:
                 { "type": "range", "options": { "from": 0, "to": 0.9999, "result": { "text": "FAIL", "color": "#dc3c3d" } } }
               ],
               "thresholds": { "mode": "absolute", "steps": [ { "color": "#3d434d", "value": null } ] }
+            },
+            "overrides": []
+          }
+        },
+                {
+          "id": 3,
+          "type": "stat",
+          "title": "Pod 재시작 (15분)",
+          "description": "가장 많이 재시작한 Pod 의 횟수. 3회부터 주의, 5회부터 위험",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+          "targets": [
+            { "refId": "A", "instant": true, "expr": "max(round(increase(kube_pod_container_status_restarts_total[15m])))" }
+          ],
+          "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center" },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "확인 불가",
+              "decimals": 0,
+              "thresholds": { "mode": "absolute", "steps": [
+                { "color": "#3d434d", "value": null },
+                { "color": "#0aac23", "value": 0 },
+                { "color": "#fbb315", "value": 3 },
+                { "color": "#dc3c3d", "value": 5 }
+              ] }
             },
             "overrides": []
           }
