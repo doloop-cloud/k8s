@@ -53,3 +53,30 @@ config: |-
             statistics: [Average] # 터널 2개 중 1개만 켜져 있으면 0.5
           - name: TunnelDataIn
             statistics: [Sum]
+      # ALB: 정상 Pod 수 (web, was 그룹별)
+      - type: AWS/ApplicationELB
+        dimensionNameRequirements:
+          - TargetGroup
+          - LoadBalancer
+        regions:
+          - ap-northeast-2
+        period: 300
+        length: 300
+        metrics:
+          - name: HealthyHostCount
+            statistics: [Minimum]
+      # ALB: 5xx 오류 수 (ALB 전체 합계)
+      - type: AWS/ApplicationELB
+        dimensionNameRequirements:
+          - LoadBalancer
+        regions:
+          - ap-northeast-2
+        period: 300
+        length: 300
+        metrics:
+          - name: HTTPCode_Target_5XX_Count # 앱이 낸 오류
+            statistics: [Sum]
+            nilToZero: true # 오류가 없으면 값이 비어서 0 으로 바꾼다
+          - name: HTTPCode_ELB_5XX_Count # ALB 가 낸 오류
+            statistics: [Sum]
+            nilToZero: true
