@@ -65,7 +65,7 @@ config: |-
         metrics:
           - name: HealthyHostCount
             statistics: [Minimum]
-      # ALB: 5xx 오류 수 (ALB 전체 합계)
+      # ALB: 요청 수, 5xx 오류 수 (ALB 전체 합계)
       - type: AWS/ApplicationELB
         dimensionNameRequirements:
           - LoadBalancer
@@ -74,6 +74,9 @@ config: |-
         period: 300
         length: 300
         metrics:
+          - name: RequestCount # 들어온 요청 수
+            statistics: [Sum]
+            nilToZero: true # 요청이 없으면 값이 비어서 0 으로 바꾼다
           - name: HTTPCode_Target_5XX_Count # 앱이 낸 오류
             statistics: [Sum]
             nilToZero: true # 오류가 없으면 값이 비어서 0 으로 바꾼다
