@@ -1,0 +1,142 @@
+# ============================================================
+# [이 파일이 하는 일] AKS 에 로그 저장소 Loki 를 설치한다
+# 흐름: Alloy(모으기) → Loki(저장, 이 파일) → Grafana(보기)
+#
+# EKS 는 Loki 차트로 설치하지만 AKS 는 이 파일로 직접 설치한다
+# 차트가 같은 Pod 를 가리키는 Service 를 2개 만드는데, AKS Automatic 정책이 이를 허용하지 않기 때문이다
+# ============================================================
+
+# ----- 1. Loki 설정 (addon/logging/values-loki.yaml 과 같은 내용) -----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki
+  namespace: monitoring
+data:
+  config.yaml: |
+    auth_enabled: false # 우리 팀만 쓰므로 사용자 구분을 끈다
+    server:
+      http_listen_port: 3100
+    common:
+      path_prefix: /var/loki # 아래 PVC 가 연결되는 위치
+      replication_factor: 1 # Pod 가 1개라서 복사본도 1개
+      ring:
+        kvstore:
+          store: inmemory
+      storage:
+        filesystem:
+          chunks_directory: /var/loki/chunks
+          rules_directory: /var/loki/rules
+    schema_config:
+      configs:
+        - from: "2026-01-01"
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: loki_index_
+            period: 24h
+    limits_config:
+      retention_period: 168h # 7일 지난 로그는 삭제
+      volume_enabled: true
+    compactor:
+      retention_enabled: true # 기간이 지난 로그를 실제로 삭제
+      delete_request_store: filesystem
+    analytics:
+      reporting_enabled: false # 사용 통계를 외부로 보내지 않는다
+---
+# ----- 2. 접속 주소: http://loki:3100 (Alloy 와 Grafana 가 쓴다) -----
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: loki
+spec:
+  selector:
+    app.kubernetes.io/name: loki
+  ports:
+    - name: http
+      port: 3100
+      targetPort: http
+---
+# ----- 3. Loki Pod 와 저장 공간(PVC) -----
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: loki
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: loki
+spec:
+  serviceName: loki
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: loki
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: loki
+      annotations:
+        # 위 1번 설정을 고치면 이 숫자도 올린다. 그래야 Pod 가 새 설정으로 다시 뜬다
+        config-version: "1"
+    spec:
+      automountServiceAccountToken: false # Loki 는 쿠버네티스 API 를 쓰지 않는다
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001 # PVC 에 쓸 수 있게 한다
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: loki
+          image: docker.io/grafana/loki:3.7.11 # EKS 와 같은 버전
+          args:
+            - -config.file=/etc/loki/config.yaml
+            - -target=all
+          ports:
+            - name: http
+              containerPort: 3100
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /loki/api/v1/status/buildinfo, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki
+            - name: storage
+              mountPath: /var/loki
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: loki
+        - name: tmp
+          emptyDir: {}
+  # 로그를 저장할 Azure 디스크. Pod 가 다시 떠도 로그가 남는다
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+      spec:
+        storageClassName: managed-csi
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
