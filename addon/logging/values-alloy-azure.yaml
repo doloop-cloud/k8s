@@ -1,0 +1,73 @@
+# ============================================================
+# [이 파일이 하는 일] AKS 에서 로그를 "모으는" Alloy 설정
+# 우리 Pod 의 로그를 읽어서 Loki 로 보낸다 (EKS 용은 values-alloy.yaml)
+# 흐름: Alloy(모으기, 이 파일) → Loki(저장) → Grafana(보기)
+# ============================================================
+
+# ----- 1. 띄우는 방식: K8s API 로 로그를 읽어서 Pod 1개면 된다 -----
+controller:
+  type: deployment
+  replicas: 1
+
+# requests 를 비워 두면 AKS Automatic 이 CPU 500m · 메모리 2Gi 를 잡아서 직접 적는다
+configReloader:
+  resources:
+    requests: { cpu: 100m, memory: 100Mi }
+    limits: { memory: 128Mi }
+
+# ----- 2. Alloy 가 할 일 (아래 content 안은 Alloy 문법이라 주석이 // 이다) -----
+alloy:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  livenessProbe:
+    httpGet: { path: /-/ready, port: 12345 }
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    failureThreshold: 5
+  configMap:
+    content: |
+      // [찾기] 우리가 쓰는 네임스페이스의 Pod 만 찾는다
+      // AKS 가 관리하는 Pod 로그까지 모으면 10Gi 디스크가 빨리 찰 수 있어서 뺀다
+      discovery.kubernetes "pods" {
+        role = "pod"
+        namespaces {
+          names = ["prod-petclinic", "dev-petclinic", "argocd", "monitoring"]
+        }
+      }
+
+      // [이름표] 로그에 이름표를 붙인다. Grafana 에서 이걸로 골라 본다
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        // 네임스페이스 이름 (예: prod-petclinic)
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+
+        // Pod 이름 (예: web-7846f77b97-xkps2)
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+
+        // 컨테이너 이름 (예: grafana)
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+      }
+
+      // [읽기] 찾은 Pod 의 로그를 읽어 아래 [보내기]로 넘긴다
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.default.receiver]
+      }
+
+      // [보내기] Loki 로 보낸다
+      loki.write "default" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }

@@ -1,17 +1,18 @@
 # ============================================================
 # Azure 통합 모니터링 대시보드
 #
-# 묶음 1. 한눈에 보기       <- Prometheus, Azure Monitor (윗줄: 상태, 아랫줄: 사용률)
+# 묶음 1. 한눈에 보기       <- Prometheus (윗줄: 상태, 아랫줄: 사용률)
 # 묶음 2. AWS 메트릭        <- CloudWatch 의 RDS, VPN (권한: infra core/azure 의 monitoring 모듈)
-# 묶음 3. MySQL 메트릭      <- Azure Monitor (권한: infra core/azure 의 monitoring 모듈)
+# 묶음 3. MySQL 메트릭      <- Prometheus (addon/monitoring/azure-metrics 가 Azure Monitor 에서 가져온다)
 # 묶음 4. Pod · PVC 메트릭  <- Prometheus
 # 묶음 5. 앱 입구 메트릭    <- Istio (수집 준비 중. App Gateway 는 쓰지 않는다)
-# 묶음 6. 배포, 로그        <- 준비 중
+# 묶음 6. Pod 로그          <- Loki (addon/logging/azure)
+# 묶음 7. 배포, 기타        <- 준비 중
 #
 # 색: 초록 = 정상, 노랑 = 주의, 빨강 = 위험, 회색 = 아직 값이 없음
 # 그래프의 가로 점선은 주의 · 위험 기준이다
 # JSON 안에는 주석(#)을 쓸 수 없어서 "description" 이 주석 역할을 한다
-# 화면 위쪽 "Pod namespace" 목록은 묶음 4 에만 적용된다 (PVC 제외)
+# 화면 위쪽 "Pod namespace" 목록은 묶음 4 (PVC 제외)와 묶음 6 에 적용된다
 # ============================================================
 apiVersion: v1
 kind: ConfigMap
@@ -118,14 +119,14 @@ data:
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(kube_pod_status_phase{phase=\"Pending\"})","legendFormat":""}
          ]},
-        {"//":"### [MySQL / Azure Monitor] 평소보다 CPU 를 더 쓸 수 있는 여유분. 최대 288. 0 이 되면 DB 가 느려진다. 30% (86) 미만 주의, 10% (29) 미만 위험 (표 2번)",
-         "description":"[MySQL / Azure Monitor] 평소보다 CPU 를 더 쓸 수 있는 여유분. 최대 288. 0 이 되면 DB 가 느려진다. 30% (86) 미만 주의, 10% (29) 미만 위험 (표 2번)",
-         "id":6,"type":"stat","title":"MySQL 크레딧","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] 평소보다 CPU 를 더 쓸 수 있는 여유분. 최대 288. 0 이 되면 DB 가 느려진다. 30% (86) 미만 주의, 10% (29) 미만 위험 (표 2번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] 평소보다 CPU 를 더 쓸 수 있는 여유분. 최대 288. 0 이 되면 DB 가 느려진다. 30% (86) 미만 주의, 10% (29) 미만 위험 (표 2번)",
+         "id":6,"type":"stat","title":"MySQL 크레딧","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":4,"w":4,"x":16,"y":1},
          "fieldConfig":{"defaults":{"noValue":"확인 불가","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#dc3c3d","value":0},{"color":"#fbb315","value":29},{"color":"#0aac23","value":86}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"area","justifyMode":"center","textMode":"value"},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"cpu_credits_remaining","aggregation":"Average","timeGrain":"auto","allowedTimeGrainsMs":[900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"남은 크레딧"}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"cpu_credits_remaining\", aggregation=\"average\"})","legendFormat":"남은 크레딧"}
          ]},
         {"//":"### [모니터링 / Prometheus] Watchdog: 항상 켜져 있어야 하는 시험 알람. 꺼지면 알람 기능이 고장난 것이다. Prometheus 가 통째로 죽은 것은 여기서 알 수 없어 클러스터 밖 서비스가 따로 필요하다 (표 43번)",
          "description":"[모니터링 / Prometheus] Watchdog: 항상 켜져 있어야 하는 시험 알람. 꺼지면 알람 기능이 고장난 것이다. Prometheus 가 통째로 죽은 것은 여기서 알 수 없어 클러스터 밖 서비스가 따로 필요하다 (표 43번)",
@@ -136,41 +137,41 @@ data:
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"max(ALERTS{alertname=\"Watchdog\", alertstate=\"firing\"}) or vector(0)","legendFormat":""}
          ]},
-        {"//":"### [MySQL / Azure Monitor] DB 가 얼마나 바쁜지 (표 1번)",
-         "description":"[MySQL / Azure Monitor] DB 가 얼마나 바쁜지 (표 1번)",
-         "id":7,"type":"gauge","title":"MySQL CPU","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] DB 가 얼마나 바쁜지 (표 1번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] DB 가 얼마나 바쁜지 (표 1번)",
+         "id":7,"type":"gauge","title":"MySQL CPU","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":0,"y":5},
          "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"cpu_percent","aggregation":"Average","timeGrain":"auto","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":""}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"cpu_percent\", aggregation=\"average\"})","legendFormat":"__auto"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] 전체 저장 공간 중 사용한 비율 (표 4번)",
-         "description":"[MySQL / Azure Monitor] 전체 저장 공간 중 사용한 비율 (표 4번)",
-         "id":8,"type":"gauge","title":"MySQL 디스크","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] 전체 저장 공간 중 사용한 비율 (표 4번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] 전체 저장 공간 중 사용한 비율 (표 4번)",
+         "id":8,"type":"gauge","title":"MySQL 디스크","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":4,"y":5},
          "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"storage_percent","aggregation":"Maximum","timeGrain":"auto","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":""}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"storage_percent\", aggregation=\"maximum\"})","legendFormat":"__auto"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] MySQL 은 메모리를 미리 많이 잡아 두므로 평소에도 높게 나온다. 알람은 없다",
-         "description":"[MySQL / Azure Monitor] MySQL 은 메모리를 미리 많이 잡아 두므로 평소에도 높게 나온다. 알람은 없다",
-         "id":9,"type":"gauge","title":"MySQL 메모리","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] MySQL 은 메모리를 미리 많이 잡아 두므로 평소에도 높게 나온다. 알람은 없다",
+         "description":"[MySQL / Azure Monitor → Prometheus] MySQL 은 메모리를 미리 많이 잡아 두므로 평소에도 높게 나온다. 알람은 없다",
+         "id":9,"type":"gauge","title":"MySQL 메모리","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":8,"y":5},
          "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":90},{"color":"#dc3c3d","value":95}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"memory_percent","aggregation":"Average","timeGrain":"auto","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":""}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"memory_percent\", aggregation=\"average\"})","legendFormat":"__auto"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] B1ms 의 기본 최대 연결 수 171개 기준. 70% (120개) 주의, 80% (137개) 위험. max_connections 를 바꾸면 여기 숫자도 고친다 (표 6번)",
-         "description":"[MySQL / Azure Monitor] B1ms 의 기본 최대 연결 수 171개 기준. 70% (120개) 주의, 80% (137개) 위험. max_connections 를 바꾸면 여기 숫자도 고친다 (표 6번)",
-         "id":11,"type":"gauge","title":"DB 연결 수","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] B1ms 의 기본 최대 연결 수 171개 기준. 70% (120개) 주의, 80% (137개) 위험. max_connections 를 바꾸면 여기 숫자도 고친다 (표 6번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] B1ms 의 기본 최대 연결 수 171개 기준. 70% (120개) 주의, 80% (137개) 위험. max_connections 를 바꾸면 여기 숫자도 고친다 (표 6번)",
+         "id":11,"type":"gauge","title":"DB 연결 수","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":12,"y":5},
          "fieldConfig":{"defaults":{"unit":"short","min":0,"max":171,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":120},{"color":"#dc3c3d","value":137}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"active_connections","aggregation":"Maximum","timeGrain":"auto","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":""}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"active_connections\", aggregation=\"maximum\"})","legendFormat":"__auto"}
          ]},
         {"//":"### [Pod / Prometheus] 메모리 한도(limit)에 가장 가까운 Pod 의 사용률. 100% 가 되면 재시작된다 (표 26번)",
          "description":"[Pod / Prometheus] 메모리 한도(limit)에 가장 가까운 Pod 의 사용률. 100% 가 되면 재시작된다 (표 26번)",
@@ -267,63 +268,63 @@ data:
           {"refId":"A","datasource":{"type":"cloudwatch","uid":"cloudwatch"},"queryMode":"Metrics","metricQueryType":0,"metricEditorMode":0,"region":"ap-northeast-2","namespace":"AWS/RDS","metricName":"DatabaseConnections","statistic":"Maximum","dimensions":{"DBInstanceIdentifier":"doloop-dr-mysql-main"},"matchExact":true,"period":"300","id":"","expression":"","label":"DatabaseConnections"}
          ]},
 
-        {"//":"#################### 묶음 3. MySQL 메트릭 (Azure Monitor) ####################",
-         "id":20,"type":"row","title":"MySQL 메트릭 (Azure Monitor)","collapsed":false,
+        {"//":"#################### 묶음 3. MySQL 메트릭 (Azure Monitor → Prometheus) ####################",
+         "id":20,"type":"row","title":"MySQL 메트릭 (Azure Monitor → Prometheus)","collapsed":false,
          "gridPos":{"h":1,"w":24,"x":0,"y":20},"panels":[]},
-        {"//":"### [MySQL / Azure Monitor] B1ms 는 20% 까지가 기본 성능이다. 20% 를 넘게 쓰면 크레딧이 줄어든다 (표 1번)",
-         "description":"[MySQL / Azure Monitor] B1ms 는 20% 까지가 기본 성능이다. 20% 를 넘게 쓰면 크레딧이 줄어든다 (표 1번)",
-         "id":21,"type":"timeseries","title":"MySQL CPU 사용률 (70% 주의, 80% 위험)","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] B1ms 는 20% 까지가 기본 성능이다. 20% 를 넘게 쓰면 크레딧이 줄어든다 (표 1번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] B1ms 는 20% 까지가 기본 성능이다. 20% 를 넘게 쓰면 크레딧이 줄어든다 (표 1번)",
+         "id":21,"type":"timeseries","title":"MySQL CPU 사용률 (70% 주의, 80% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":0,"y":21},
          "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"cpu_percent","aggregation":"Average","timeGrain":"auto","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"CPU"}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"cpu_percent\", aggregation=\"average\"})","legendFormat":"CPU"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] 내려가면 크레딧을 쓰는 중, 올라가면 모으는 중이다. 15분마다 나온다 (표 2번)",
-         "description":"[MySQL / Azure Monitor] 내려가면 크레딧을 쓰는 중, 올라가면 모으는 중이다. 15분마다 나온다 (표 2번)",
-         "id":22,"type":"timeseries","title":"남은 CPU 크레딧 (86 주의, 29 위험)","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] 내려가면 크레딧을 쓰는 중, 올라가면 모으는 중이다. 15분마다 나온다 (표 2번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] 내려가면 크레딧을 쓰는 중, 올라가면 모으는 중이다. 15분마다 나온다 (표 2번)",
+         "id":22,"type":"timeseries","title":"남은 CPU 크레딧 (86 주의, 29 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":8,"y":21},
          "fieldConfig":{"defaults":{"unit":"short","min":0,"max":300,"decimals":0,"color":{"mode":"fixed","fixedColor":"#00a888"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#dc3c3d","value":29},{"color":"#fbb315","value":86}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"cpu_credits_remaining","aggregation":"Average","timeGrain":"auto","allowedTimeGrainsMs":[900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"남은 크레딧"}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"cpu_credits_remaining\", aggregation=\"average\"})","legendFormat":"남은 크레딧"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] 전체 저장 공간 중 사용한 비율. 가득 차면 저장할 수 없다 (표 4번)",
-         "description":"[MySQL / Azure Monitor] 전체 저장 공간 중 사용한 비율. 가득 차면 저장할 수 없다 (표 4번)",
-         "id":23,"type":"timeseries","title":"MySQL 저장 공간 사용률 (70% 주의, 80% 위험)","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] 전체 저장 공간 중 사용한 비율. 가득 차면 저장할 수 없다 (표 4번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] 전체 저장 공간 중 사용한 비율. 가득 차면 저장할 수 없다 (표 4번)",
+         "id":23,"type":"timeseries","title":"MySQL 저장 공간 사용률 (70% 주의, 80% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":16,"y":21},
          "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":1,"color":{"mode":"fixed","fixedColor":"#9887ef"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#fbb315","value":70},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"storage_percent","aggregation":"Maximum","timeGrain":"auto","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"저장 공간"}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"storage_percent\", aggregation=\"maximum\"})","legendFormat":"저장 공간"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] MySQL 에 연결된 수. 최대 171개 (표 6번)",
-         "description":"[MySQL / Azure Monitor] MySQL 에 연결된 수. 최대 171개 (표 6번)",
-         "id":24,"type":"timeseries","title":"DB 연결 수 (120개 주의, 137개 위험)","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] MySQL 에 연결된 수. 최대 171개 (표 6번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] MySQL 에 연결된 수. 최대 171개 (표 6번)",
+         "id":24,"type":"timeseries","title":"DB 연결 수 (120개 주의, 137개 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":0,"y":29},
          "fieldConfig":{"defaults":{"unit":"short","min":0,"max":171,"decimals":0,"color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#fbb315","value":120},{"color":"#dc3c3d","value":137}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"active_connections","aggregation":"Maximum","timeGrain":"auto","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"연결 수"}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"active_connections\", aggregation=\"maximum\"})","legendFormat":"연결 수"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] 5분 동안 처리한 쿼리 수. 앱을 얼마나 쓰는지 볼 수 있다",
-         "description":"[MySQL / Azure Monitor] 5분 동안 처리한 쿼리 수. 앱을 얼마나 쓰는지 볼 수 있다",
-         "id":25,"type":"timeseries","title":"처리한 쿼리 수 (5분)","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] 5분 동안 처리한 쿼리 수. 앱을 얼마나 쓰는지 볼 수 있다",
+         "description":"[MySQL / Azure Monitor → Prometheus] 5분 동안 처리한 쿼리 수. 앱을 얼마나 쓰는지 볼 수 있다",
+         "id":25,"type":"timeseries","title":"처리한 쿼리 수 (5분)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":8,"y":29},
          "fieldConfig":{"defaults":{"unit":"short","min":0,"color":{"mode":"fixed","fixedColor":"#00a888"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"Queries","aggregation":"Total","timeGrain":"PT5M","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"쿼리"}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"Queries\", aggregation=\"total\"})","legendFormat":"쿼리"}
          ]},
-        {"//":"### [MySQL / Azure Monitor] 느린 쿼리는 1초 이상 걸린 쿼리다. 실패한 연결은 접속하지 못한 횟수다",
-         "description":"[MySQL / Azure Monitor] 느린 쿼리는 1초 이상 걸린 쿼리다. 실패한 연결은 접속하지 못한 횟수다",
-         "id":26,"type":"timeseries","title":"느린 쿼리와 실패한 연결 (5분)","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] 느린 쿼리는 1초 이상 걸린 쿼리다. 실패한 연결은 접속하지 못한 횟수다",
+         "description":"[MySQL / Azure Monitor → Prometheus] 느린 쿼리는 1초 이상 걸린 쿼리다. 실패한 연결은 접속하지 못한 횟수다",
+         "id":26,"type":"timeseries","title":"느린 쿼리와 실패한 연결 (5분)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":8,"w":8,"x":16,"y":29},
          "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0,"color":{"mode":"palette-classic"},"custom":{"drawStyle":"bars","lineWidth":0,"lineInterpolation":"smooth","fillOpacity":85,"gradientMode":"none","showPoints":"never","spanNulls":false}},"overrides":[{"matcher":{"id":"byName","options":"느린 쿼리"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#e76624"}}]},{"matcher":{"id":"byName","options":"실패한 연결"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#9887ef"}}]}]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
-          {"refId":"A","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"Slow_queries","aggregation":"Total","timeGrain":"PT5M","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"느린 쿼리"}},
-          {"refId":"B","datasource":{"type":"grafana-azure-monitor-datasource","uid":"azuremonitor"},"queryType":"Azure Monitor","subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","azureMonitor":{"resources":[{"subscription":"11da5355-4123-4a28-81fe-903e0d3fa673","resourceGroup":"doloop-dr-rg-core","metricNamespace":"microsoft.dbformysql/flexibleservers","resourceName":"doloop-dr-mysql-main","region":"koreacentral"}],"metricNamespace":"microsoft.dbformysql/flexibleservers","metricName":"aborted_connections","aggregation":"Total","timeGrain":"PT5M","allowedTimeGrainsMs":[60000,300000,900000,1800000,3600000,21600000,43200000,86400000],"dimensionFilters":[],"top":"","alias":"실패한 연결"}}
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"Slow_queries\", aggregation=\"total\"})","legendFormat":"느린 쿼리"},
+          {"refId":"B","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"aborted_connections\", aggregation=\"total\"})","legendFormat":"실패한 연결"}
          ]},
 
         {"//":"#################### 묶음 4. Pod · PVC 메트릭 (Prometheus) ####################",
@@ -426,23 +427,43 @@ data:
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max by (deployment) (kube_deployment_status_replicas_available{namespace=\"prod-petclinic\", deployment=~\"web|was\"})","legendFormat":"{{deployment}}"}
          ]},
 
-        {"//":"#################### 묶음 6. 배포, 로그 (준비 중) ####################",
-         "id":50,"type":"row","title":"배포 · 로그 (준비 중)","collapsed":false,
+        {"//":"#################### 묶음 6. Pod 로그 (Loki) ####################",
+         "id":70,"type":"row","title":"Pod 로그 (Loki)","collapsed":false,
          "gridPos":{"h":1,"w":24,"x":0,"y":80},"panels":[]},
+        {"//":"### [Pod 로그 / Loki] error 라는 글자가 들어간 로그 수 (표 32번)",
+         "description":"[Pod 로그 / Loki] error 라는 글자가 들어간 로그 수 (표 32번)",
+         "id":71,"type":"timeseries","title":"Pod 에러 로그 수 (5분)","datasource":{"type":"loki","uid":"loki"},
+         "gridPos":{"h":7,"w":24,"x":0,"y":81},"interval":"5m",
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0,"noValue":"에러 없음","color":{"mode":"palette-classic"},"custom":{"drawStyle":"bars","lineWidth":0,"fillOpacity":85,"showPoints":"never","stacking":{"mode":"normal","group":"A"}}},"overrides":[]},
+         "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
+         "targets":[
+          {"refId":"A","datasource":{"type":"loki","uid":"loki"},"editorMode":"code","queryType":"range","expr":"sum by (pod) (count_over_time({namespace=~\"$namespace\"} |~ \"(?i)error\" [5m]))","legendFormat":"{{pod}}"}
+         ]},
+        {"//":"### [Pod 로그 / Loki] 최근 로그 200줄. 화면 위쪽 Pod namespace 에서 골라 본다 (표 32번)",
+         "description":"[Pod 로그 / Loki] 최근 로그 200줄. 화면 위쪽 Pod namespace 에서 골라 본다 (표 32번)",
+         "id":72,"type":"logs","title":"Pod 로그","datasource":{"type":"loki","uid":"loki"},
+         "gridPos":{"h":11,"w":24,"x":0,"y":88},
+         "options":{"showTime":true,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none"},
+         "targets":[
+          {"refId":"A","datasource":{"type":"loki","uid":"loki"},"editorMode":"code","queryType":"range","maxLines":200,"expr":"{namespace=~\"$namespace\"}"}
+         ]},
+        {"//":"#################### 묶음 7. 배포, 기타 (준비 중) ####################",
+         "id":50,"type":"row","title":"배포 · 기타 (준비 중)","collapsed":false,
+         "gridPos":{"h":1,"w":24,"x":0,"y":99},"panels":[]},
         {"//":"### [Argo CD / Prometheus] Synced · Healthy 가 아닌 앱 수. 0 이면 정상. Argo CD 메트릭 수집을 켜면 나온다 (표 23번)",
          "description":"[Argo CD / Prometheus] Synced · Healthy 가 아닌 앱 수. 0 이면 정상. Argo CD 메트릭 수집을 켜면 나온다 (표 23번)",
          "id":52,"type":"stat","title":"Argo CD 앱 배포 상태","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":7,"w":8,"x":0,"y":81},
+         "gridPos":{"h":7,"w":8,"x":0,"y":100},
          "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#0aac23","value":0},{"color":"#dc3c3d","value":1}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"value"},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"count(argocd_app_info) - (count(argocd_app_info{sync_status=\"Synced\", health_status=\"Healthy\"}) or 0 * count(argocd_app_info))","legendFormat":""}
          ]},
-        {"//":"### 수집을 시작하면 이 표 대신 로그 칸을 넣는다 (표 11, 32, 33, 35, 43번)",
-         "description":"수집을 시작하면 이 표 대신 로그 칸을 넣는다 (표 11, 32, 33, 35, 43번)",
+        {"//":"### 아직 연결하지 않은 항목 (표 11, 33, 35, 43번)",
+         "description":"아직 연결하지 않은 항목 (표 11, 33, 35, 43번)",
          "id":53,"type":"text","title":"아직 연결하지 않은 로그와 알람","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":7,"w":16,"x":8,"y":81},
-         "options":{"mode":"markdown","content":"| 항목 | 필요한 것 |\n| --- | --- |\n| MySQL 서버 상태 (Resource Health) | Azure 가 값을 주는 방법 확인 |\\n| 모든 Pod 로그 | AKS 에 Loki, Alloy 설치 |\n| MySQL 느린 쿼리 로그 | Log Analytics 작업 영역과 읽기 권한 |\n| 앱 입구 액세스 로그 | Istio 로그 켜기, Loki 설치 |\n| 모니터링이 죽었을 때 전화 | 클러스터 밖 Watchdog 서비스 |"},
+         "gridPos":{"h":7,"w":16,"x":8,"y":100},
+         "options":{"mode":"markdown","content":"| 항목 | 필요한 것 |\n| --- | --- |\n| MySQL 서버 상태 (Resource Health) | Azure 가 값을 주는 방법 확인 |\n| MySQL 느린 쿼리 로그 | Log Analytics 작업 영역과 읽기 권한 |\n| 앱 입구 액세스 로그 | Istio 로그 켜기 |\n| 모니터링이 죽었을 때 전화 | 클러스터 밖 Watchdog 서비스 |"},
          "targets":[
          ]}
 
