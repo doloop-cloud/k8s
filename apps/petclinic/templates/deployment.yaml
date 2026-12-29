@@ -77,6 +77,9 @@ spec:
           minDomains: 2 # 최소 AZ 2곳에 나눈다
           whenUnsatisfiable: DoNotSchedule # 한 AZ 에 몰릴 바에는 다른 AZ 에 새 노드가 생기길 기다린다
           nodeTaintsPolicy: Honor # 우리 파드를 못 띄우는 시스템 노드의 AZ 는 세지 않는다
+          # 같은 버전의 파드끼리만 센다. 없으면 교체할 때 곧 사라질 옛 파드까지 세어 새 파드가 한 AZ 에 몰린다
+          matchLabelKeys:
+            - {{ ternary "rollouts-pod-template-hash" "pod-template-hash" $app.canary.enabled }}
           labelSelector:
             matchLabels:
               {{- include "petclinic.selector" $name | nindent 14 }}
