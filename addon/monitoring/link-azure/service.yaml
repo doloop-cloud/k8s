@@ -1,0 +1,25 @@
+# AKS 의 Prometheus 를 AWS Grafana 가 읽을 수 있게 내부 전용 주소를 만든다
+# 흐름: AWS Grafana → VPN → 이 주소(10.0.2.250) → AKS Prometheus
+# 인터넷에는 공개하지 않는다. VPN 경로는 infra core/vpn 에 있다
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-link
+  namespace: monitoring
+  annotations:
+    service.beta.kubernetes.io/azure-load-balancer-internal: "true" # 사설 IP 만 쓴다
+    service.beta.kubernetes.io/azure-load-balancer-internal-subnet: doloop-dr-snet-user
+    service.beta.kubernetes.io/azure-load-balancer-ipv4: 10.0.2.250 # 주소가 바뀌지 않게 고정한다
+spec:
+  type: LoadBalancer
+  loadBalancerSourceRanges: # EKS 노드가 있는 private 서브넷에서만 접속할 수 있다
+    - 172.16.16.0/20
+    - 172.16.32.0/20
+  # 차트의 Prometheus Service 와 조건이 같으면 AKS 정책에 막혀서 shard 라벨을 쓴다
+  selector:
+    operator.prometheus.io/name: monitoring-kube-prometheus-prometheus
+    operator.prometheus.io/shard: "0"
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
