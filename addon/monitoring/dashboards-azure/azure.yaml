@@ -1,0 +1,68 @@
+# Azure 통합 모니터링 대시보드
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-azure
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1" # 이 이름표를 보고 Grafana 가 자동으로 읽는다
+data:
+  azure.json: |
+    {
+      "uid": "azure-all",
+      "title": "Azure 통합 모니터링",
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "refresh": "1m",
+      "time": { "from": "now-6h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "노드",
+          "description": "모든 노드가 정상이면 OK",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+          "targets": [
+            { "refId": "A", "instant": true, "expr": "min(kube_node_status_condition{condition=\"Ready\", status=\"true\"})" }
+          ],
+          "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center" },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "확인 불가",
+              "mappings": [
+                { "type": "value", "options": {
+                  "1": { "text": "OK", "color": "#0aac23" },
+                  "0": { "text": "FAIL", "color": "#dc3c3d" }
+                } }
+              ],
+              "thresholds": { "mode": "absolute", "steps": [ { "color": "#3d434d", "value": null } ] }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "앱 Pod",
+          "description": "web, was 가 필요한 개수만큼 떴으면 OK",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+          "targets": [
+            { "refId": "A", "instant": true, "expr": "min(kube_deployment_status_replicas_available{namespace=\"prod-petclinic\"} / kube_deployment_spec_replicas{namespace=\"prod-petclinic\"})" }
+          ],
+          "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center" },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "확인 불가",
+              "mappings": [
+                { "type": "range", "options": { "from": 1, "to": 1000, "result": { "text": "OK", "color": "#0aac23" } } },
+                { "type": "range", "options": { "from": 0, "to": 0.9999, "result": { "text": "FAIL", "color": "#dc3c3d" } } }
+              ],
+              "thresholds": { "mode": "absolute", "steps": [ { "color": "#3d434d", "value": null } ] }
+            },
+            "overrides": []
+          }
+        }
+      ]
+    }

@@ -19,6 +19,10 @@ spec:
     - repoURL: https://github.com/doloop-cloud/k8s.git
       targetRevision: main
       ref: values
+    # Azure 대시보드 폴더를 AKS 에 설치한다
+    - repoURL: https://github.com/doloop-cloud/k8s.git
+      targetRevision: main
+      path: addon/monitoring/dashboards-azure
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
