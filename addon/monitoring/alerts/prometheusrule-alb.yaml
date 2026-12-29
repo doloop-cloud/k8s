@@ -1,0 +1,46 @@
+# ALB 알람 (YACE 가 모은 CloudWatch 수치 기준)
+# ALB 가 새로 만들어져 이름 뒷부분이 바뀌어도 작동하도록 앞부분(k8s-prod-petclini-)만 비교한다
+# 평상시 was 는 일부러 0개이므로, was 를 켠 뒤(DR 전환)에만 울리는 조건을 넣었다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: alb
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 규칙만 읽는다
+spec:
+  groups:
+    - name: alb
+      rules:
+        # 요청을 받을 정상 Pod 가 하나도 없을 때. web 은 항상, was 는 켠 뒤에만 확인한다
+        - alert: AlbNoHealthyPods
+          expr: |
+            aws_applicationelb_healthy_host_count_minimum{dimension_LoadBalancer=~"app/k8s-prod-petclini-.*", dimension_TargetGroup!~"targetgroup/k8s-prod-was-.*"} == 0
+            or
+            (
+              aws_applicationelb_healthy_host_count_minimum{dimension_LoadBalancer=~"app/k8s-prod-petclini-.*", dimension_TargetGroup=~"targetgroup/k8s-prod-was-.*"} == 0
+              and on() kube_deployment_spec_replicas{namespace="prod", deployment="was"} > 0
+            )
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] ALB 에 연결된 정상 Pod 가 하나도 없습니다 ({{ $labels.dimension_TargetGroup }})"
+        # 앱이 요청을 처리하다가 낸 오류
+        - alert: AlbTarget5xxHigh
+          expr: aws_applicationelb_httpcode_target_5_xx_count_sum{dimension_LoadBalancer=~"app/k8s-prod-petclini-.*"} >= 10
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] 앱이 5분 동안 5xx 오류를 {{ $value | printf \"%.0f\" }}건 냈습니다 (기준 10건)"
+        # ALB 가 앱에 연결하지 못해 낸 오류. was 가 0개면 /api 요청이 항상 오류라서 was 를 켠 뒤에만 확인한다
+        - alert: AlbElb5xxHigh
+          expr: |
+            aws_applicationelb_httpcode_elb_5_xx_count_sum{dimension_LoadBalancer=~"app/k8s-prod-petclini-.*"} >= 10
+            and on() kube_deployment_spec_replicas{namespace="prod", deployment="was"} > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "[주의] ALB 가 5분 동안 5xx 오류를 {{ $value | printf \"%.0f\" }}건 냈습니다 (기준 10건)"
