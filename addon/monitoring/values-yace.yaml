@@ -80,3 +80,20 @@ config: |-
           - name: HTTPCode_ELB_5XX_Count # ALB 가 낸 오류
             statistics: [Sum]
             nilToZero: true
+  # RDS 로그 건수: infra 의 로그 필터(main-alarm.tf)가 센 숫자를 가져온다
+  customNamespace:
+    - name: rds-log
+      namespace: doloop-dr/RDS
+      regions:
+        - ap-northeast-2
+      metrics:
+        - name: error-log # 에러 로그
+          statistics: [Sum]
+          period: 300
+          length: 300
+          nilToZero: true # 로그가 없으면 값이 비어서 0 으로 바꾼다
+        - name: slow-query # 느린 쿼리
+          statistics: [Sum]
+          period: 300
+          length: 300
+          nilToZero: true

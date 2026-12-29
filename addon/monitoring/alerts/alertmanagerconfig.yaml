@@ -1,4 +1,6 @@
-# Alertmanager → Slack. Webhook 주소는 Secret slack-webhook 에서 읽는다 (Git 에 넣지 않는다)
+# Alertmanager → Slack(모든 알람), 이메일(위험 알람만)
+# Slack: Webhook 주소는 Secret slack-webhook 에서 읽는다 (Git 에 넣지 않는다)
+# 이메일: SNS doloop-dr-sns-alarm 으로 보내면 등록된 이메일로 간다. 권한은 infra(core/aws monitoring 모듈)의 Pod Identity 로 받는다
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: AlertmanagerConfig
 metadata:
@@ -15,9 +17,17 @@ spec:
       - name: alertname
         matchType: "!~"
         value: "Watchdog|InfoInhibitor"
+    routes:
+      # 아래 알람만 Slack 과 이메일에 같이 보낸다. 나머지는 위의 slack 으로만 간다
+      # RDS 는 CloudWatch 가 이미 이메일을 보내므로 넣지 않는다 (같은 메일이 두 번 온다)
+      - receiver: slack-email
+        matchers:
+          - name: alertname
+            matchType: "=~"
+            value: "VpnTunnelCritical|AppNoPods|PvcCritical|AlbNoHealthyPods|KubeNodeNotReady"
   receivers:
     - name: slack
-      slackConfigs:
+      slackConfigs: &slack # 아래 slack-email 에서 같은 설정을 다시 쓴다
         - apiURL:
             name: slack-webhook
             key: url
@@ -25,3 +35,12 @@ spec:
           sendResolved: true # 해결되면 "해결됨"도 보낸다
           title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
           text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ .Annotations.description }}{{ "\n" }}{{ end }}'
+    - name: slack-email
+      slackConfigs: *slack
+      snsConfigs:
+        - topicARN: arn:aws:sns:ap-northeast-2:369992801287:doloop-dr-sns-alarm
+          sigv4:
+            region: ap-northeast-2
+          sendResolved: true
+          subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}' # 메일 제목은 한글을 쓸 수 없다
+          message: '{{ range .Alerts }}[{{ .Status | toUpper }}] {{ .Annotations.summary }} {{ .Annotations.description }}{{ "\n" }}{{ end }}'
