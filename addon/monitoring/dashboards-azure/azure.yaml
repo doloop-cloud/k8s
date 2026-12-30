@@ -10,7 +10,7 @@
 #
 # 색: 초록 = 정상, 노랑 = 주의, 빨강 = 위험, 회색 = 아직 값이 없음
 # 그래프의 가로 점선은 주의 · 위험 기준이고, 넘으면 선 색도 바뀐다
-# CPU · 디스크 · 연결 수는 절반(50%)부터 노랑이다. 메모리는 평소에도 절반 가까이 써서 기준을 더 높게 둔다
+# CPU · 메모리 · 디스크 · 연결 수는 절반(50%)부터 노랑이다. Pod 메모리는 평소에도 절반 넘게 써서 70% 부터 노랑이다
 # JSON 안에는 주석(#)을 쓸 수 없어서 "description" 이 주석 역할을 한다
 # 화면 위쪽 "Pod namespace" 목록은 묶음 3 (PVC 제외)와 묶음 5 에 적용된다
 # ============================================================
@@ -156,11 +156,11 @@ data:
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"storage_percent\", aggregation=\"maximum\"})","legendFormat":"__auto"}
          ]},
-        {"//":"### [MySQL / Azure Monitor → Prometheus] MySQL 은 메모리를 미리 많이 잡아 두므로 평소에도 높게 나온다. 알람은 없다",
-         "description":"[MySQL / Azure Monitor → Prometheus] MySQL 은 메모리를 미리 많이 잡아 두므로 평소에도 높게 나온다. 알람은 없다",
+        {"//":"### [MySQL / Azure Monitor → Prometheus] 평소에는 20%대다. 50% 주의, 80% 위험. 알람은 없다",
+         "description":"[MySQL / Azure Monitor → Prometheus] 평소에는 20%대다. 50% 주의, 80% 위험. 알람은 없다",
          "id":9,"type":"gauge","title":"MySQL 메모리","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":6,"w":4,"x":8,"y":5},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":90},{"color":"#dc3c3d","value":95}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"max":100,"decimals":0,"noValue":"확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#0aac23","value":null},{"color":"#fbb315","value":50},{"color":"#dc3c3d","value":80}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"showThresholdMarkers":true,"showThresholdLabels":false,"shape":"gauge","barShape":"rounded","barWidthFactor":0.45,"segmentCount":1,"sparkline":true,"effects":{"gradient":true,"barGlow":true,"centerGlow":true}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"expr":"max(azure_mysql{metric=\"memory_percent\", aggregation=\"average\"})","legendFormat":"__auto"}

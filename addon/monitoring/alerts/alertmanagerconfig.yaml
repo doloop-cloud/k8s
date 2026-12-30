@@ -24,7 +24,7 @@ spec:
         matchers:
           - name: alertname
             matchType: "=~"
-            value: "VpnTunnelCritical|AppNoPods|PvcCritical|AlbNoHealthyPods|KubeNodeNotReady"
+            value: "AzureSiteDown|VpnTunnelCritical|AppNoPods|PvcCritical|AlbNoHealthyPods|KubeNodeNotReady"
   receivers:
     - name: slack
       slackConfigs: &slack # 아래 slack-email 에서 같은 설정을 다시 쓴다
