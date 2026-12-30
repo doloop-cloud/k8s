@@ -78,13 +78,6 @@ spec:
             severity: critical
           annotations:
             summary: "[위험] RDS CPU {{ $value | printf \"%.1f\" }}% (기준 80%)"
-        - alert: RdsCpuCreditLow
-          expr: aws_rds_cpucredit_balance_minimum{dimension_DBInstanceIdentifier="doloop-dr-mysql-main"} <= 50
-          for: 15m
-          labels:
-            severity: warning
-          annotations:
-            summary: "[주의] RDS CPU 크레딧 {{ $value }} (기준 50 이하)"
 
         # ----- 복제 (Azure 복제가 연결된 뒤부터 작동) -----
         - alert: RdsReplicaLagWarning

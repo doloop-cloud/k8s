@@ -1,0 +1,77 @@
+# Azure MySQL 알람 (addon/monitoring/azure-metrics 가 Azure Monitor 에서 가져온 수치 기준)
+# notify: email = 주의 → 이메일, notify: slack = 위험 → Slack (보내는 설정은 alertmanagerconfig.yaml)
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: azure-mysql
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 규칙만 읽는다
+spec:
+  groups:
+    - name: azure-mysql
+      rules:
+        # 표 1번: CPU
+        - alert: MysqlCpuWarning
+          expr: (max(azure_mysql{metric="cpu_percent", aggregation="average"}) >= 70) < 80
+          for: 10m
+          labels: { severity: warning, notify: email }
+          annotations:
+            summary: "[주의] MySQL CPU 가 {{ $value | printf \"%.0f\" }}% 입니다"
+        - alert: MysqlCpuCritical
+          expr: max(azure_mysql{metric="cpu_percent", aggregation="average"}) >= 80
+          for: 10m
+          labels: { severity: critical, notify: slack }
+          annotations:
+            summary: "[위험] MySQL CPU 가 {{ $value | printf \"%.0f\" }}% 입니다"
+        # 표 2번: CPU 크레딧. B1ms 의 최대치는 288 이다 (30% = 86, 10% = 29)
+        # DB 를 껐다 켜면 크레딧이 낮은 값에서 다시 찬다. 그때는 울리지 않게, 1시간 동안 늘지 않았을 때만 보낸다
+        - alert: MysqlCreditsWarning
+          expr: |
+            (max(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}) < 86) >= 29
+              and max(delta(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}[1h])) <= 0
+          for: 20m
+          labels: { severity: warning, notify: email }
+          annotations:
+            summary: "[주의] MySQL CPU 크레딧이 {{ $value | printf \"%.0f\" }} 남았습니다 (최대 288). 0 이 되면 DB 가 느려집니다"
+        - alert: MysqlCreditsCritical
+          expr: |
+            max(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}) < 29
+              and max(delta(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}[1h])) <= 0
+          for: 20m
+          labels: { severity: critical, notify: slack }
+          annotations:
+            summary: "[위험] MySQL CPU 크레딧이 {{ $value | printf \"%.0f\" }} 남았습니다 (최대 288). 0 이 되면 DB 가 느려집니다"
+        # 표 4번: 저장 공간
+        - alert: MysqlStorageWarning
+          expr: (max(azure_mysql{metric="storage_percent", aggregation="maximum"}) >= 70) < 80
+          for: 10m
+          labels: { severity: warning, notify: email }
+          annotations:
+            summary: "[주의] MySQL 저장 공간을 {{ $value | printf \"%.0f\" }}% 사용했습니다"
+        - alert: MysqlStorageCritical
+          expr: max(azure_mysql{metric="storage_percent", aggregation="maximum"}) >= 80
+          for: 10m
+          labels: { severity: critical, notify: slack }
+          annotations:
+            summary: "[위험] MySQL 저장 공간을 {{ $value | printf \"%.0f\" }}% 사용했습니다"
+        # 표 6번: 연결 수. B1ms 의 기본 최대치는 171 이다 (70% = 120, 80% = 137)
+        - alert: MysqlConnectionsWarning
+          expr: (max(azure_mysql{metric="active_connections", aggregation="maximum"}) >= 120) < 137
+          for: 5m
+          labels: { severity: warning, notify: email }
+          annotations:
+            summary: "[주의] MySQL 연결 수가 {{ $value | printf \"%.0f\" }}개 입니다 (최대 171개)"
+        - alert: MysqlConnectionsCritical
+          expr: max(azure_mysql{metric="active_connections", aggregation="maximum"}) >= 137
+          for: 5m
+          labels: { severity: critical, notify: slack }
+          annotations:
+            summary: "[위험] MySQL 연결 수가 {{ $value | printf \"%.0f\" }}개 입니다 (최대 171개)"
+        # 값이 안 들어오면 위 알람이 모두 울리지 않는다. 그래서 값이 끊긴 것도 알린다
+        - alert: MysqlMetricsMissing
+          expr: absent(azure_mysql{metric="cpu_percent"})
+          for: 15m
+          labels: { severity: critical, notify: slack }
+          annotations:
+            summary: "[위험] MySQL 메트릭이 15분 동안 들어오지 않습니다. azure-metrics-exporter Pod 를 확인하세요"
