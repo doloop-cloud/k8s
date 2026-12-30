@@ -1,0 +1,45 @@
+# AKS 의 Alertmanager 가 알람을 보내는 곳
+#   notify: slack (위험) → Slack #알람
+#   notify: email (주의) → SNS doloop-dr-sns-alarm → 등록된 이메일
+# notify 라벨이 없는 알람(차트 기본 알람, Watchdog 등)은 보내지 않는다
+#
+# Slack: Webhook 주소는 Secret slack-webhook 에서 읽는다. Git 에 넣지 않고 AKS 에 직접 만든다
+# 이메일: AWS 권한은 infra core/azure 의 monitoring 모듈이 만든 역할로 받는다 (values-azure.yaml 의 alertmanager)
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: azure
+  namespace: monitoring
+spec:
+  route:
+    receiver: none
+    groupBy: ["alertname", "namespace"] # 같은 알람은 묶어서 한 번에 보낸다
+    groupWait: 30s
+    repeatInterval: 4h # 해결 안 된 알람은 4시간마다 다시 알린다
+    routes:
+      - receiver: slack
+        matchers:
+          - { name: notify, matchType: "=", value: slack }
+      - receiver: email
+        repeatInterval: 12h # 주의 메일은 12시간마다 다시 보낸다
+        matchers:
+          - { name: notify, matchType: "=", value: email }
+  receivers:
+    - name: none # 아무 데도 보내지 않는다
+    - name: slack
+      slackConfigs:
+        - apiURL:
+            name: slack-webhook
+            key: url
+          channel: "#알람"
+          sendResolved: true # 해결되면 "해결됨"도 보낸다
+          title: '[Azure] [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+          text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+    - name: email
+      snsConfigs:
+        - topicARN: arn:aws:sns:ap-northeast-2:369992801287:doloop-dr-sns-alarm
+          sigv4:
+            region: ap-northeast-2
+          sendResolved: true
+          subject: '[Azure] [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}' # 메일 제목은 한글을 쓸 수 없다
+          message: '{{ range .Alerts }}[{{ .Status | toUpper }}] {{ .Annotations.summary }}{{ "\n" }}{{ end }}'

@@ -66,6 +66,32 @@ alertmanager:
     resources:
       requests: { cpu: 100m, memory: 100Mi }
       limits: { memory: 256Mi }
+    # monitoring 네임스페이스 알람만 받는 기본 동작을 끈다. 그래야 앱 알람도 보낸다
+    alertmanagerConfigMatcherStrategy:
+      type: None
+    # 이메일(AWS SNS)을 보낼 때 쓰는 역할 (infra core/azure 의 monitoring 모듈이 만든다)
+    containers:
+      - name: alertmanager
+        env:
+          - name: AWS_ROLE_ARN
+            value: arn:aws:iam::369992801287:role/doloop-dr-iamrole-alertmanager-aks
+          - name: AWS_WEB_IDENTITY_TOKEN_FILE
+            value: /var/run/secrets/aws/token
+          - name: AWS_REGION
+            value: ap-northeast-2
+    # AWS 에 내밀 토큰을 Pod 에 넣는다. AKS 가 1시간마다 새로 바꿔 준다
+    volumes:
+      - name: aws-token
+        projected:
+          sources:
+            - serviceAccountToken:
+                audience: sts.amazonaws.com
+                expirationSeconds: 3600
+                path: token
+    volumeMounts:
+      - name: aws-token
+        mountPath: /var/run/secrets/aws
+        readOnly: true
 
 grafana:
   # Azure Monitor 를 읽을 때 쓰는 신원 (infra core/azure 의 monitoring 모듈이 만든다)

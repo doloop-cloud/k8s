@@ -23,6 +23,10 @@ spec:
     - repoURL: https://github.com/doloop-cloud/k8s.git
       targetRevision: main
       path: addon/monitoring/dashboards-azure
+    # Azure 알람 규칙과 Slack · 이메일 전송 설정을 AKS 에 설치한다
+    - repoURL: https://github.com/doloop-cloud/k8s.git
+      targetRevision: main
+      path: addon/monitoring/alerts-azure
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

@@ -1,0 +1,52 @@
+# ============================================================
+# [이 파일이 하는 일] Azure(메인) 가 멈추면 AWS 에서 알람을 보낸다
+# Azure 가 통째로 멈추면 Azure 의 알람도 같이 멈추므로 EKS 에서 확인한다
+#
+# 값이 오는 곳: Blackbox 가 15초마다 Azure 앱에 접속한 결과 (addon/monitoring/health-check)
+# 보내는 곳: AzureSiteDown = Slack + 이메일, 나머지 = Slack (alertmanagerconfig.yaml)
+# 이어서 꺼지는 VPN 은 prometheusrule-vpn.yaml, DB 복제는 prometheusrule-rds.yaml 이 알린다
+#
+# Azure 를 일부러 끌 때(infra azure power stop)도 EKS 가 켜져 있으면 알람이 온다
+# ============================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: azure
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 규칙만 읽는다
+spec:
+  groups:
+    - name: azure
+      rules:
+        # 첫 페이지와 was 가 둘 다 대답하지 않는다 = Azure 장애
+        - alert: AzureSiteDown
+          expr: max(probe_success{site="azure"}) == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] Azure 앱이 3분 넘게 응답하지 않습니다. AWS 로 전환할지 판단하세요. 확인: AWS Grafana 의 3번 화면 http://localhost:3000/d/dr-flow (접속 명령어를 먼저 실행)"
+        # 둘 중 하나만 대답하지 않는다 = 앱 일부 장애
+        - alert: AzureWebDown
+          expr: (max(probe_success{site="azure", app="web"}) == 0) and (max(probe_success{site="azure", app="was"}) == 1)
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] Azure 첫 페이지(web)가 3분 넘게 응답하지 않습니다. was 는 정상입니다"
+        - alert: AzureWasDown
+          expr: (max(probe_success{site="azure", app="was"}) == 0) and (max(probe_success{site="azure", app="web"}) == 1)
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] Azure 앱(was)이 3분 넘게 응답하지 않습니다. 첫 페이지는 정상입니다"
+        # 확인하는 쪽(Blackbox)이 멈추면 Azure 장애를 알 수 없다
+        - alert: AzureProbeMissing
+          expr: absent(probe_success{site="azure"})
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[위험] Azure 헬스체크 결과가 10분 동안 없습니다. EKS 의 blackbox Pod 를 확인하세요"
