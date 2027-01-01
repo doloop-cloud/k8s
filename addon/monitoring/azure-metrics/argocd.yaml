@@ -1,0 +1,24 @@
+# ============================================================
+# [이 파일이 하는 일] Argo CD 가 관리하는 앱의 배포 상태(Synced · Healthy)를 Prometheus 로 가져온다
+# ============================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: argocd
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 것만 수집한다
+spec:
+  namespaceSelector:
+    matchNames: [argocd]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-application-controller
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
+      honorLabels: true # 앱 이름 등 Argo CD 가 붙인 라벨을 그대로 쓴다
+      metricRelabelings:
+        - action: keep
+          sourceLabels: [__name__]
+          regex: argocd_app_info
