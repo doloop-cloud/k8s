@@ -31,7 +31,7 @@ data:
       "graphTooltip": 1,
       "refresh": "1m",
       "time": { "from": "now-6h", "to": "now" },
-      "links": [{"title": "1. Azure 핵심 화면", "type": "link", "url": "/d/azure-main", "icon": "bolt", "targetBlank": false, "keepTime": false}, {"title": "3. AWS (RDS, LB)", "type": "link", "url": "/d/azure-aws", "icon": "cloud", "targetBlank": false, "keepTime": false}],
+      "links": [{"title": "1. Azure 핵심 화면", "type": "link", "url": "/d/azure-main", "icon": "bolt", "targetBlank": false, "keepTime": false}, {"title": "3. AWS (RDS, LB)", "type": "link", "url": "/d/azure-aws", "icon": "cloud", "targetBlank": false, "keepTime": false}, {"title": "비용", "type": "link", "url": "/d/azure-cost", "icon": "calculator-alt", "targetBlank": false, "keepTime": false}],
       "templating": {"list":[{"name":"namespace","label":"Pod namespace","type":"custom","query":"prod-petclinic,dev-petclinic,argocd,monitoring","includeAll":true,"current":{"text":"All","value":"$__all","selected":true},"options":[{"text":"All","value":"$__all","selected":true},{"text":"prod-petclinic","value":"prod-petclinic","selected":false},{"text":"dev-petclinic","value":"dev-petclinic","selected":false},{"text":"argocd","value":"argocd","selected":false},{"text":"monitoring","value":"monitoring","selected":false}]}]},
       "panels": [
 

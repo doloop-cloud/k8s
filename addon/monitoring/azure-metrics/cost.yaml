@@ -1,0 +1,210 @@
+# ============================================================
+# [이 파일이 하는 일] Azure 비용을 매일 아침 9시에 한 번 가져와 Prometheus 로 넘긴다
+# 흐름: Azure Cost Management → 이 수집기 → Prometheus → Grafana "4. Azure 비용"
+#
+# 비용은 Azure 가 몇 시간 ~ 하루 늦게 계산한다. 자주 물어보면 거절해서 하루 한 번만 묻는다
+# Pod 가 다시 뜨면 값이 비므로 그때도 한 번 가져온다. 실패하면 30분 뒤 다시 한다
+#
+# 필요한 권한: 관리 ID doloop-dr-id-grafana 에 아래 리소스 그룹 3개의 Reader (infra core/azure)
+# ============================================================
+
+# ----- 1. 설정과 프로그램 -----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: azure-cost
+  namespace: monitoring
+data:
+  # 비용을 볼 리소스 그룹. 왼쪽은 화면에 나올 이름이다
+  config.json: |
+    {
+      "subscription": "11da5355-4123-4a28-81fe-903e0d3fa673",
+      "hour": 9,
+      "groups": {
+        "AKS 노드": "MC_doloop-dr-rg-core_doloop-dr-aks-main_koreacentral",
+        "AKS · VPN · MySQL": "doloop-dr-rg-core",
+        "공용 (shared)": "doloop-dr-rg-shared"
+      }
+    }
+  cost.py: |
+    import collections, datetime as dt, http.server, json, os, signal, sys, threading, time, urllib.error, urllib.parse, urllib.request
+
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))  # Pod 를 끌 때 바로 끝낸다
+    CONF = json.load(open("/cost/config.json"))
+    KST = dt.timezone(dt.timedelta(hours=9))
+    page = ""  # Prometheus 가 읽어 가는 내용
+
+    def http_json(url, data, headers):
+        for n in range(10):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=60) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or n == 9:
+                    raise
+                # 너무 자주 물었다는 뜻. Azure 가 알려 준 시간(없으면 1분)보다 조금 더 기다렸다가 다시 묻는다
+                waits = [int(v) for k, v in e.headers.items() if k.lower().endswith("retry-after") and v.isdigit()]
+                time.sleep(min(max(waits or [60]) + 5 * (n + 1), 600))
+
+    def login():
+        # 비밀번호 없이, AKS 가 Pod 에 넣어 준 토큰으로 로그인한다 (워크로드 ID)
+        form = urllib.parse.urlencode({
+            "client_id": os.environ["AZURE_CLIENT_ID"],
+            "grant_type": "client_credentials",
+            "scope": "https://management.azure.com/.default",
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            "client_assertion": open(os.environ["AZURE_FEDERATED_TOKEN_FILE"]).read(),
+        }).encode()
+        url = f"{os.environ['AZURE_AUTHORITY_HOST'].rstrip('/')}/{os.environ['AZURE_TENANT_ID']}/oauth2/v2.0/token"
+        return http_json(url, form, {})["access_token"]
+
+    def query(token, group, start, end):
+        # 지난달 1일부터 오늘까지, 날짜별 · 리소스별 비용
+        url = (f"https://management.azure.com/subscriptions/{CONF['subscription']}/resourceGroups/{group}"
+               "/providers/Microsoft.CostManagement/query?api-version=2024-08-01")
+        body = json.dumps({
+            "type": "ActualCost", "timeframe": "Custom",
+            "timePeriod": {"from": f"{start}T00:00:00Z", "to": f"{end}T23:59:59Z"},
+            "dataset": {"granularity": "Daily",
+                        "aggregation": {"c": {"name": "Cost", "function": "Sum"}},
+                        "grouping": [{"type": "Dimension", "name": "ResourceId"}]}}).encode()
+        while url:
+            # ClientType = 이 수집기의 이름. 없으면 이름 없는 프로그램끼리 같이 쓰는 한도에 걸린다
+            p = http_json(url, body, {
+                "Authorization": "Bearer " + token, "Content-Type": "application/json",
+                "ClientType": "azure-cost-exporter"})["properties"]
+            col = {c["name"]: i for i, c in enumerate(p["columns"])}
+            for r in p["rows"]:
+                yield str(r[col["UsageDate"]]), r[col["ResourceId"]].rstrip("/").split("/")[-1], float(r[col["Cost"]])
+            url = p.get("nextLink")
+
+    def line(name, value, **labels):
+        esc = lambda v: str(v).replace("\\", "\\\\").replace('"', '\\"')
+        return f"{name}{{{','.join(f'{k}=\"{esc(v)}\"' for k, v in labels.items())}}} {round(value, 2)}"
+
+    def collect():
+        today = dt.datetime.now(KST).date()
+        this = today.replace(day=1)
+        last = (this - dt.timedelta(days=1)).replace(day=1)
+        month, day = collections.Counter(), collections.Counter()
+        token = login()
+        for name, group in CONF["groups"].items():
+            for n in range((today - last).days + 1):  # 비용이 없는 날도 0원으로 보여 준다
+                day[name, str(last + dt.timedelta(days=n))] += 0
+            month["이번 달", name, "-"] += 0
+            month["지난달", name, "-"] += 0
+            for d, resource, cost in query(token, group, last, today):
+                d = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+                month["이번 달" if d >= str(this) else "지난달", name, resource] += cost
+                day[name, d] += cost
+            time.sleep(15)  # 연달아 물으면 거절한다
+        since = str(today - dt.timedelta(days=30))
+        out = [line("azure_cost_month_krw", v, period=p, group=g, resource=r) for (p, g, r), v in month.items() if v or r == "-"]
+        out += [line("azure_cost_day_krw", v, group=g, date=d[2:]) for (g, d), v in day.items() if d >= since]
+        out += [line("azure_cost_yesterday_krw", day[g, str(today - dt.timedelta(days=1))], group=g) for g in CONF["groups"]]
+        out += [f"azure_cost_updated_seconds {int(time.time())}"]
+        return "\n".join(out) + "\n"
+
+    def work():
+        global page
+        while True:
+            try:
+                page = collect()
+                now = dt.datetime.now(KST)
+                nxt = now.replace(hour=CONF["hour"], minute=0, second=0, microsecond=0)
+                if nxt <= now:
+                    nxt += dt.timedelta(days=1)
+                print("비용 갱신 완료. 다음:", nxt.strftime("%m-%d %H:%M"))
+                # 밤에 멈췄다 깨어나도 시각이 맞게, 1분마다 확인한다
+                while dt.datetime.now(KST) < nxt:
+                    time.sleep(60)
+            except urllib.error.HTTPError as e:
+                print("Azure 가 거절:", e.code, e.read()[:300].decode(errors="replace"), "→ 30분 뒤 다시")
+                time.sleep(1800)
+            except Exception as e:
+                print("실패:", type(e).__name__, e, "→ 30분 뒤 다시")
+                time.sleep(1800)
+
+    class Web(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(page.encode())
+
+        def log_message(self, *_):
+            pass
+
+    threading.Thread(target=work, daemon=True).start()
+    http.server.ThreadingHTTPServer(("", 8080), Web).serve_forever()
+---
+# ----- 2. 수집기 Pod -----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: azure-cost
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: azure-cost
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # 두 개가 같이 떠서 두 번 묻지 않게 한다
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: azure-cost
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: azure-cost
+        azure.workload.identity/use: "true" # AKS 가 이 Pod 에 Azure 토큰을 넣어 준다
+      annotations:
+        config-version: "1" # 위의 설정이나 프로그램을 고치면 숫자를 올린다. 그래야 Pod 가 새 내용을 읽는다
+    spec:
+      serviceAccountName: monitoring-grafana # Azure 관리 ID 와 연결된 계정을 같이 쓴다
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000 # Azure 토큰 파일을 읽을 수 있게 한다
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: cost
+          image: quay.io/kiwigrid/k8s-sidecar:2.18.0 # Grafana 가 쓰는 이미지. Python 이 들어 있다
+          command: ["python3", "-u", "/cost/cost.py"]
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: cost, mountPath: /cost, readOnly: true }
+      volumes:
+        - name: cost
+          configMap: { name: azure-cost }
+---
+# ----- 3. Prometheus 가 읽어 간다 -----
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: azure-cost
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 것만 수집한다
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: azure-cost
+  podMetricsEndpoints:
+    - port: http
+      path: /
+      interval: 1m

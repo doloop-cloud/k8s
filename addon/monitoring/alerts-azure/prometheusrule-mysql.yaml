@@ -25,11 +25,13 @@ spec:
           annotations:
             summary: "[위험] MySQL CPU 가 {{ $value | printf \"%.0f\" }}% 입니다"
         # 표 2번: CPU 크레딧. B1ms 의 최대치는 288 이다 (30% = 86, 10% = 29)
-        # DB 를 껐다 켜면 크레딧이 낮은 값에서 다시 찬다. 그때는 울리지 않게, 1시간 동안 늘지 않았을 때만 보낸다
+        # DB 를 껐다 켜면 크레딧이 낮은 값에서 다시 찬다. 그때는 울리지 않게, 켜진 지 1시간이 넘었고(Uptime)
+        # 30분 동안 늘지 않았을 때만 보낸다
         - alert: MysqlCreditsWarning
           expr: |
             (max(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}) < 86) >= 29
-              and max(delta(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}[1h])) <= 0
+              and max(delta(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}[30m])) <= 0
+              and max(azure_mysql{metric="Uptime", aggregation="maximum"}) > 3600
           for: 20m
           labels: { severity: warning, notify: email }
           annotations:
@@ -37,7 +39,8 @@ spec:
         - alert: MysqlCreditsCritical
           expr: |
             max(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}) < 29
-              and max(delta(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}[1h])) <= 0
+              and max(delta(azure_mysql{metric="cpu_credits_remaining", aggregation="average"}[30m])) <= 0
+              and max(azure_mysql{metric="Uptime", aggregation="maximum"}) > 3600
           for: 20m
           labels: { severity: critical, notify: slack }
           annotations:
