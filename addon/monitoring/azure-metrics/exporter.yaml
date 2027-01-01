@@ -91,7 +91,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: azure-metrics-exporter
   endpoints:
-    # ① CPU, 메모리, 디스크, 연결 수: 1분 단위 값 중 가장 최근 값
+    # ① CPU, 메모리, 디스크, 연결 수, 켜진 시간: 1분 단위 값 중 가장 최근 값
     - port: http
       path: /probe/metrics/resource
       interval: 1m
@@ -101,7 +101,7 @@ spec:
         subscription: ["11da5355-4123-4a28-81fe-903e0d3fa673"]
         target: &mysql
           - /subscriptions/11da5355-4123-4a28-81fe-903e0d3fa673/resourceGroups/doloop-dr-rg-core/providers/Microsoft.DBforMySQL/flexibleServers/doloop-dr-mysql-main
-        metric: [cpu_percent, memory_percent, storage_percent, active_connections]
+        metric: [cpu_percent, memory_percent, storage_percent, active_connections, Uptime] # Uptime = MySQL 이 켜진 뒤 지난 시간(초)
         aggregation: [average, maximum]
         interval: [PT1M]
         timespan: [PT10M]
