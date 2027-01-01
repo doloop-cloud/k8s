@@ -45,8 +45,7 @@ data:
           "icon": "dashboard",
           "targetBlank": false,
           "keepTime": false
-        }
-      ],
+        }, {"title": "비용", "type": "link", "url": "/d/azure-cost", "icon": "calculator-alt", "targetBlank": false, "keepTime": false}],
       "panels": [
         {"id": 10, "type": "row", "title": "RDS: DB 를 넘겨받을 준비가 됐나", "collapsed": false, "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1}, "panels": []},
 

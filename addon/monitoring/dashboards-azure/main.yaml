@@ -48,8 +48,7 @@ data:
           "icon": "cloud",
           "targetBlank": false,
           "keepTime": false
-        }
-      ],
+        }, {"title": "비용", "type": "link", "url": "/d/azure-cost", "icon": "calculator-alt", "targetBlank": false, "keepTime": false}],
       "panels": [
         {"id": 1, "type": "stat", "title": "지금 상태", "description": "Azure 첫 페이지와 was 가 모두 대답하면 정상이다. Azure 가 통째로 멈추면 이 화면도 꺼지므로 AWS Grafana 의 DR 화면을 본다", "datasource": {"type": "prometheus", "uid": "prometheus"}, "gridPos": {"x": 0, "y": 0, "w": 16, "h": 4}, "targets": [{"refId": "A", "instant": true, "expr": "sum(probe_success{site=\"azure\"})"}], "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "background", "graphMode": "none", "justifyMode": "center", "textMode": "value", "text": {"valueSize": 48}}, "fieldConfig": {"defaults": {"noValue": "값 없음", "decimals": 0, "mappings": [{"type": "value", "options": {"2": {"text": "정상 · Azure 서비스 중", "color": "#0aac23", "index": 0}, "1": {"text": "Azure 앱 일부 장애", "color": "#fbb315", "index": 1}, "0": {"text": "Azure 장애 · AWS 화면 확인", "color": "#dc3c3d", "index": 2}}}, {"type": "special", "options": {"match": "null+nan", "result": {"text": "값 없음", "color": "#3d434d", "index": 99}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "#3d434d", "value": null}]}}, "overrides": []}},
 
