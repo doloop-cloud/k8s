@@ -41,6 +41,18 @@ spec:
           annotations:
             summary: "[위험] {{ $labels.deployment }} 앱의 Pod 가 {{ $value | printf \"%.0f\" }}개 부족합니다"
 
+        # web, was 의 CPU. 한도(limit)가 없어서 아래 PodCpu 알람으로는 계산할 수 없다
+        # 그래서 예약한 CPU(requests, Pod 하나에 0.1개) 대비로 계산한다 (대시보드 "앱 CPU" 와 같은 식)
+        # 70% 를 넘으면 Pod 가 3개까지 자동으로 늘어나므로 주의 알람은 두지 않는다. 늘어난 뒤에도 바쁠 때만 울린다
+        - alert: AppCpuCritical
+          expr: |
+            100 * sum by (container) (rate(container_cpu_usage_seconds_total{namespace="prod-petclinic", container=~"web|was"}[3m]))
+              / sum by (container) (kube_pod_container_resource_requests{namespace="prod-petclinic", container=~"web|was", resource="cpu"}) >= 80
+          for: 10m
+          labels: { severity: critical, notify: slack }
+          annotations:
+            summary: "[위험] {{ $labels.container }} 앱 CPU 가 예약한 양의 {{ $value | printf \"%.0f\" }}% 입니다. Pod 가 늘어난 뒤에도 바쁜 상태입니다"
+
     - name: azure-pod
       rules:
         # 표 25번: CPU 한도(limit) 대비 사용률. 한도가 없는 Pod(web, was)는 계산할 수 없어 울리지 않는다
