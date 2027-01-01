@@ -4,9 +4,9 @@
 # 묶음 1. 한눈에 보기       <- Prometheus (윗줄: 상태, 아랫줄: 사용률)
 # 묶음 2. MySQL 메트릭      <- Prometheus (addon/monitoring/azure-metrics 가 Azure Monitor 에서 가져온다)
 # 묶음 3. Pod · PVC 메트릭  <- Prometheus
-# 묶음 4. 앱 입구 메트릭    <- Istio (수집 준비 중. App Gateway 는 쓰지 않는다)
+# 묶음 4. 앱 입구           <- Istio 메트릭(addon/monitoring/azure-metrics/istio.yaml)과 로그(Loki)
 # 묶음 5. Pod 로그          <- Loki (addon/logging/azure)
-# 묶음 6. 배포, 기타        <- 준비 중
+# 묶음 6. 배포, 서버 상태   <- Argo CD, Azure Monitor
 #
 # 색: 초록 = 정상, 노랑 = 주의, 빨강 = 위험, 회색 = 아직 값이 없음
 # 그래프의 가로 점선은 주의 · 위험 기준이고, 넘으면 선 색도 바뀐다
@@ -312,31 +312,31 @@ data:
          ]},
 
         {"//":"#################### 묶음 4. 앱 입구 메트릭 (App Gateway 대신 Istio Gateway 를 쓴다) ####################",
-         "id":40,"type":"row","title":"앱 입구 메트릭 (Istio, 수집 준비 중)","collapsed":false,
+         "id":40,"type":"row","title":"앱 입구 메트릭 (Istio)","collapsed":false,
          "gridPos":{"h":1,"w":24,"x":0,"y":56},"panels":[]},
-        {"//":"### [Istio / Prometheus] 5분 동안 들어온 요청 수. Istio 메트릭 수집을 켜면 나온다 (표 12번)",
-         "description":"[Istio / Prometheus] 5분 동안 들어온 요청 수. Istio 메트릭 수집을 켜면 나온다 (표 12번)",
+        {"//":"### [Istio / Prometheus] 5분 동안 들어온 요청 수. (표 12번)",
+         "description":"[Istio / Prometheus] 5분 동안 들어온 요청 수. (표 12번)",
          "id":41,"type":"timeseries","title":"사용자 요청 수 (5분)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":7,"w":12,"x":0,"y":57},
-         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0,"noValue":"수집 전","color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0,"noValue":"값 없음","color":{"mode":"fixed","fixedColor":"#338ced"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"sum(increase(istio_requests_total{reporter=\"source\", source_workload_namespace=\"prod-petclinic\"}[5m]))","legendFormat":"요청"}
          ]},
-        {"//":"### [Istio / Prometheus] 요청 100개 중 95개가 이 시간 안에 끝났다. Istio 메트릭 수집을 켜면 나온다 (표 13번)",
-         "description":"[Istio / Prometheus] 요청 100개 중 95개가 이 시간 안에 끝났다. Istio 메트릭 수집을 켜면 나온다 (표 13번)",
+        {"//":"### [Istio / Prometheus] 요청 100개 중 95개가 이 시간 안에 끝났다. (표 13번)",
+         "description":"[Istio / Prometheus] 요청 100개 중 95개가 이 시간 안에 끝났다. (표 13번)",
          "id":42,"type":"timeseries","title":"응답 속도 (95%, 1초 주의, 3초 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":7,"w":12,"x":12,"y":57},
-         "fieldConfig":{"defaults":{"unit":"ms","min":0,"noValue":"수집 전","color":{"mode":"fixed","fixedColor":"#00a888"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#fbb315","value":1000},{"color":"#dc3c3d","value":3000}]}},"overrides":[]},
+         "fieldConfig":{"defaults":{"unit":"ms","min":0,"noValue":"값 없음","color":{"mode":"fixed","fixedColor":"#00a888"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#fbb315","value":1000},{"color":"#dc3c3d","value":3000}]}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":false,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"histogram_quantile(0.95, sum by (le) (rate(istio_request_duration_milliseconds_bucket{reporter=\"source\", source_workload_namespace=\"prod-petclinic\"}[5m])))","legendFormat":"응답 시간"}
          ]},
-        {"//":"### [Istio / Prometheus] 사용자가 받은 오류 = 앱 오류 + 입구 오류. Istio 메트릭 수집을 켜면 나온다 (표 14, 15번)",
-         "description":"[Istio / Prometheus] 사용자가 받은 오류 = 앱 오류 + 입구 오류. Istio 메트릭 수집을 켜면 나온다 (표 14, 15번)",
+        {"//":"### [Istio / Prometheus] 사용자가 받은 오류 = 앱 오류 + 입구 오류. (표 14, 15번)",
+         "description":"[Istio / Prometheus] 사용자가 받은 오류 = 앱 오류 + 입구 오류. (표 14, 15번)",
          "id":43,"type":"timeseries","title":"5xx 오류 비율 (1% 위험)","datasource":{"type":"prometheus","uid":"prometheus"},
          "gridPos":{"h":7,"w":12,"x":0,"y":64},
-         "fieldConfig":{"defaults":{"unit":"percent","min":0,"decimals":1,"noValue":"수집 전","color":{"mode":"palette-classic"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#dc3c3d","value":1}]}},"overrides":[{"matcher":{"id":"byName","options":"앱이 낸 오류"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#e76624"}}]},{"matcher":{"id":"byName","options":"사용자가 받은 오류"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#9887ef"}}]}]},
+         "fieldConfig":{"defaults":{"unit":"percent","min":0,"decimals":1,"noValue":"값 없음","color":{"mode":"palette-classic"},"custom":{"drawStyle":"line","lineWidth":2,"lineInterpolation":"smooth","fillOpacity":18,"gradientMode":"opacity","showPoints":"never","spanNulls":false,"thresholdsStyle":{"mode":"dashed"}},"thresholds":{"mode":"absolute","steps":[{"color":"transparent","value":null},{"color":"#dc3c3d","value":1}]}},"overrides":[{"matcher":{"id":"byName","options":"앱이 낸 오류"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#e76624"}}]},{"matcher":{"id":"byName","options":"사용자가 받은 오류"},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":"#9887ef"}}]}]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"100 * (sum(rate(istio_requests_total{reporter=\"source\", source_workload_namespace=\"prod-petclinic\", response_code=~\"5..\", response_flags=\"-\"}[5m])) or 0 * sum(rate(istio_requests_total{reporter=\"source\", source_workload_namespace=\"prod-petclinic\"}[5m]))) / (sum(rate(istio_requests_total{reporter=\"source\", source_workload_namespace=\"prod-petclinic\"}[5m])) > 0)","legendFormat":"앱이 낸 오류"},
@@ -351,14 +351,22 @@ data:
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":true,"instant":false,"expr":"max by (deployment) (kube_deployment_status_replicas_available{namespace=\"prod-petclinic\", deployment=~\"web|was\"})","legendFormat":"{{deployment}}"}
          ]},
+        {"//":"### [앱 입구 로그 / Loki] 상태코드, 주소, 걸린 시간. 헬스체크가 보낸 요청은 뺐다 (표 33번)",
+         "description":"[앱 입구 로그 / Loki] 사용자가 보낸 요청 하나가 한 줄이다. 순서: 상태코드, 방식, 주소, 걸린 시간, 받은 곳. 헬스체크가 보낸 요청은 뺐다",
+         "id":45,"type":"logs","title":"앱 입구 로그 (헬스체크 제외)","datasource":{"type":"loki","uid":"loki"},
+         "gridPos":{"h":10,"w":24,"x":0,"y":71},
+         "options":{"showTime":true,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none"},
+         "targets":[
+          {"refId":"A","datasource":{"type":"loki","uid":"loki"},"editorMode":"code","queryType":"range","maxLines":200,"expr":"{namespace=\"prod-petclinic\", container=\"istio-proxy\"} != \"Blackbox-Exporter\" | json | response_code != \"\" | line_format \"{{.response_code}}  {{.method}} {{.path}}  {{.duration}}ms  {{.upstream_cluster}}\""}
+         ]},
 
         {"//":"#################### 묶음 5. Pod 로그 (Loki) ####################",
          "id":70,"type":"row","title":"Pod 로그 (Loki)","collapsed":false,
-         "gridPos":{"h":1,"w":24,"x":0,"y":71},"panels":[]},
+         "gridPos":{"h":1,"w":24,"x":0,"y":81},"panels":[]},
         {"//":"### [Pod 로그 / Loki] error 라는 글자가 들어간 로그 수 (표 32번)",
          "description":"[Pod 로그 / Loki] error 라는 글자가 들어간 로그 수 (표 32번)",
          "id":71,"type":"timeseries","title":"Pod 에러 로그 수 (5분)","datasource":{"type":"loki","uid":"loki"},
-         "gridPos":{"h":7,"w":24,"x":0,"y":72},"interval":"5m",
+         "gridPos":{"h":7,"w":24,"x":0,"y":82},"interval":"5m",
          "fieldConfig":{"defaults":{"unit":"short","min":0,"decimals":0,"noValue":"에러 없음","color":{"mode":"palette-classic"},"custom":{"drawStyle":"bars","lineWidth":0,"fillOpacity":85,"showPoints":"never","stacking":{"mode":"normal","group":"A"}}},"overrides":[]},
          "options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true,"calcs":[]},"tooltip":{"mode":"multi","sort":"desc"}},
          "targets":[
@@ -367,28 +375,37 @@ data:
         {"//":"### [Pod 로그 / Loki] 최근 로그 200줄. 화면 위쪽 Pod namespace 에서 골라 본다 (표 32번)",
          "description":"[Pod 로그 / Loki] 최근 로그 200줄. 화면 위쪽 Pod namespace 에서 골라 본다 (표 32번)",
          "id":72,"type":"logs","title":"Pod 로그","datasource":{"type":"loki","uid":"loki"},
-         "gridPos":{"h":11,"w":24,"x":0,"y":79},
+         "gridPos":{"h":11,"w":24,"x":0,"y":89},
          "options":{"showTime":true,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none"},
          "targets":[
           {"refId":"A","datasource":{"type":"loki","uid":"loki"},"editorMode":"code","queryType":"range","maxLines":200,"expr":"{namespace=~\"$namespace\"}"}
          ]},
-        {"//":"#################### 묶음 6. 배포, 기타 (준비 중) ####################",
-         "id":50,"type":"row","title":"배포 · 기타 (준비 중)","collapsed":false,
-         "gridPos":{"h":1,"w":24,"x":0,"y":90},"panels":[]},
-        {"//":"### [Argo CD / Prometheus] Synced · Healthy 가 아닌 앱 수. 0 이면 정상. Argo CD 메트릭 수집을 켜면 나온다 (표 23번)",
-         "description":"[Argo CD / Prometheus] Synced · Healthy 가 아닌 앱 수. 0 이면 정상. Argo CD 메트릭 수집을 켜면 나온다 (표 23번)",
+        {"//":"#################### 묶음 6. 배포, 서버 상태 ####################",
+         "id":50,"type":"row","title":"배포 · 서버 상태","collapsed":false,
+         "gridPos":{"h":1,"w":24,"x":0,"y":100},"panels":[]},
+        {"//":"### [Argo CD / Prometheus] Synced · Healthy 가 아닌 앱 수. 0 이면 정상. (표 23번)",
+         "description":"[Argo CD / Prometheus] Synced · Healthy 가 아닌 앱 수. 0 이면 정상. (표 23번)",
          "id":52,"type":"stat","title":"Argo CD 앱 배포 상태","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":7,"w":8,"x":0,"y":91},
-         "fieldConfig":{"defaults":{"noValue":"수집 전","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#0aac23","value":0},{"color":"#dc3c3d","value":1}]}},"overrides":[]},
+         "gridPos":{"h":7,"w":6,"x":0,"y":101},
+         "fieldConfig":{"defaults":{"noValue":"값 없음","decimals":0,"thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#0aac23","value":0},{"color":"#dc3c3d","value":1}]}},"overrides":[]},
          "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"value"},
          "targets":[
           {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"count(argocd_app_info) - (count(argocd_app_info{sync_status=\"Synced\", health_status=\"Healthy\"}) or 0 * count(argocd_app_info))","legendFormat":""}
          ]},
+        {"//":"### [MySQL / Azure Monitor → Prometheus] MySQL 이 켜진 뒤 지난 시간. 값이 10분 넘게 없으면 꺼졌거나 답하지 않는 것이다 (표 11번)",
+         "description":"[MySQL / Azure Monitor → Prometheus] MySQL 이 켜진 뒤 지난 시간. 30분이 안 됐으면 노랑(방금 켜짐), 값이 없으면 회색(꺼졌거나 답하지 않음)",
+         "id":54,"type":"stat","title":"MySQL 서버 상태 (켜진 시간)","datasource":{"type":"prometheus","uid":"prometheus"},
+         "gridPos":{"h":7,"w":6,"x":6,"y":101},
+         "fieldConfig":{"defaults":{"unit":"s","decimals":0,"noValue":"꺼짐 · 확인 불가","thresholds":{"mode":"absolute","steps":[{"color":"#3d434d","value":null},{"color":"#fbb315","value":0},{"color":"#0aac23","value":1800}]}},"overrides":[]},
+         "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","justifyMode":"center","textMode":"value"},
+         "targets":[
+          {"refId":"A","datasource":{"type":"prometheus","uid":"prometheus"},"editorMode":"code","range":false,"instant":true,"expr":"max(azure_mysql{metric=\"Uptime\", aggregation=\"maximum\"})","legendFormat":""}
+         ]},
         {"//":"### 아직 연결하지 않은 항목 (표 11, 33, 35, 43번)",
          "description":"아직 연결하지 않은 항목 (표 11, 33, 35, 43번)",
          "id":53,"type":"text","title":"아직 연결하지 않은 로그와 알람","datasource":{"type":"prometheus","uid":"prometheus"},
-         "gridPos":{"h":7,"w":16,"x":8,"y":91},
-         "options":{"mode":"markdown","content":"| 항목 | 필요한 것 |\n| --- | --- |\n| MySQL 서버 상태 (Resource Health) | Azure 가 값을 주는 방법 확인 |\n| MySQL 느린 쿼리 로그 | Log Analytics 작업 영역과 읽기 권한 |\n| 앱 입구 액세스 로그 | Istio 로그 켜기 |\n| 모니터링이 죽었을 때 전화 | 클러스터 밖 Watchdog 서비스 |"},
+         "gridPos":{"h":7,"w":12,"x":12,"y":101},
+         "options":{"mode":"markdown","content":"| 항목 | 필요한 것 |\n| --- | --- |\n| MySQL 느린 쿼리 로그 내용 | Log Analytics 작업 영역과 읽기 권한 (infra). 느린 쿼리 수는 묶음 2 에 나온다 |\n| 모니터링이 통째로 멈췄을 때 알림 | healthchecks.io 가입 후 Secret watchdog-url 만들기 |"},
          "targets":[
          ]}
 

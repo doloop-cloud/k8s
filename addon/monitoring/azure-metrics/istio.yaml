@@ -1,0 +1,29 @@
+# ============================================================
+# [이 파일이 하는 일] 앱 입구(Istio 게이트웨이)의 요청 수 · 응답 시간 · 오류를 Prometheus 로 가져온다
+# 흐름: 사용자 → 입구 Pod(여기서 센다) → web · was
+#
+# 입구 Pod 는 AKS 가 Gateway(petclinic)를 보고 만들고, 메트릭은 처음부터 켜져 있다
+# 헬스체크(Blackbox)가 보내는 요청도 같이 세어진다
+# ============================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: app-gateway
+  namespace: monitoring
+  labels:
+    release: monitoring # Prometheus 는 이 라벨이 붙은 것만 수집한다
+spec:
+  namespaceSelector:
+    matchNames: [prod-petclinic]
+  selector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: petclinic
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+      interval: 30s
+      metricRelabelings:
+        # 화면에 쓰는 것만 저장한다. 나머지 수백 개는 디스크만 차지한다
+        - action: keep
+          sourceLabels: [__name__]
+          regex: istio_requests_total|istio_request_duration_milliseconds_(bucket|sum|count)
